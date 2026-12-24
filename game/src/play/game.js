@@ -3,15 +3,17 @@ import * as THREE from 'three';
 import { Journey } from './journey.js';
 import { HOME, LIGHTS, WONDERS, placeById } from '../places.js';
 import { PICKUP, TIDES, EDGE } from '../config.js';
-import { Traveller } from './traveller.js';
-import { Skiff } from './skiff.js';
-import { CameraRig, orbitShot } from '../view/camera-rig.js';
-import { Spyglass } from './spyglass.js';
-import { Route } from './route.js';
-import { FirstSteps } from './first-steps.js';
 import { Homecoming, lastWord, Portrait } from './homecoming.js';
+import { Skiff } from './skiff.js';
+import { Traveller } from './traveller.js';
 import { World } from '../world/world.js';
+import { BELLS } from '../characters/moon-bells.js';
+import { Route } from './route.js';
+import { Spyglass } from './spyglass.js';
+import { FirstSteps } from './first-steps.js';
 import { Chart } from '../view/chart.js';
+import { CameraRig, orbitShot } from '../view/camera-rig.js';
+import { TravellerModel } from '../characters/traveller-model.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
 import { pushOut } from './solids.js';
 import { clock } from '../world/atmosphere.js';
@@ -21,6 +23,7 @@ const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
   'Sail across the wind, not into it. The white streaks show you where it blows, and the gusts run in lanes.',
   'Every lamp you wake brings the water up. The low places go under first, and whatever is left in them stays there. So look before you light.',
+  'Moon bells follow the edge of the water, so nobody finds them twice in the same place. I rang all seven once, and did not touch the ground. I was lighter then.',
   'From the top of any lamp you can see half the world. Use your glass. A turning flock of rays always has something under it.',
 ];
 const n = new THREE.Vector3();
@@ -42,7 +45,7 @@ export class Game {
   *build() {
     yield* this.world.build();
     const s = this.world.scene;
-    this.traveller = new Traveller(s);
+    this.traveller = new Traveller(new TravellerModel(s));
     this.skiff = new Skiff(s);
     this.rig = new CameraRig(this.camera);
     this.glass = new Spyglass();
@@ -271,6 +274,7 @@ export class Game {
         w.vents.lift(t.pos),
       );
       if (!this.calling) s.idle(dt, w.wind, w.sea);
+      this.ringBells();
       if (t.grounded) {
         this.stepClock += Math.hypot(t.vel.x, t.vel.z) * dt;
         if (this.stepClock > 1.15) {
@@ -314,6 +318,8 @@ export class Game {
       s = this.skiff,
       j = this.journey,
       p = t.pos;
+    const box = !t.riding && w.keepsakes.list.find((k) => k.group.visible && k.pos.distanceTo(p) < 3.4);
+    if (box) return { text: 'Open the box', run: () => this.openBox(box.place) }; // first, or a passing crab would take the key
     const crab = Math.hypot(w.crab.pos.x - p.x, w.crab.pos.z - p.z) < 26 && !j.crabMet;
     if (crab) return { text: "Ring Old Tenement's bell", run: () => this.ringCrab() };
     if (t.riding) return s.speed < 9 ? { text: 'Step off', run: () => this.stepOff() } : null;
@@ -329,8 +335,6 @@ export class Game {
         ? { text: `Wake ${l.place === HOME ? 'the Mother Lamp' : l.place.name} with ${j.cost} lumens${price}`, run: () => this.lightLamp(l) }
         : { text: `${l.place.name} needs ${j.cost - j.lumens} more lumens` };
     }
-    for (const k of w.keepsakes.list)
-      if (k.group.visible && k.pos.distanceTo(p) < 3.4) return { text: `Open the box`, run: () => this.openBox(k.place) };
     if (w.keepsakes.bask.position.distanceTo(p) < 4)
       return {
         text: 'Talk to Aunt Bask',
@@ -422,6 +426,50 @@ export class Game {
     );
     j.save();
   }
+  /** On the moon bells: each one throws her on to the next, and all seven without touching down make a peal. */
+  ringBells() {
+    const { bells, trails, sea } = this.world,
+      t = this.traveller,
+      j = this.journey;
+    if (t.grounded || t.swimming) bells.rung.clear();
+    const had = bells.rung.size,
+      hit = bells.touch(t);
+    if (!hit) return;
+    t.toss(hit.throwUp);
+    this.sound.moonBell(hit.i);
+    this.rig.shake = Math.max(this.rig.shake, 0.2);
+    trails.burst(t.pos.x, t.pos.y + 0.3, t.pos.z, 8, 4, 0.5, 1);
+    const rung = bells.rung.size;
+    if (rung === had) return;
+    if (rung < BELLS) {
+      this.hud.hint(
+        rung === 1
+          ? 'Steer for the next bell before you come down. Space opens the cloak.'
+          : `${rung} of ${BELLS} bells, and not one foot on the ground.`,
+        4,
+      );
+      return;
+    }
+    const first = !j.peals.includes(j.step);
+    this.sound.play('peal');
+    if (first) {
+      j.peals.push(j.step);
+      j.lumens += 3;
+      j.gathered += 3;
+    }
+    this.hud.hintFor = 0;
+    this.hud.banner(
+      'Seven of seven',
+      'A whole peal',
+      !first
+        ? 'They have not forgotten you.'
+        : j.done
+          ? 'The last shore. They will stay here now.'
+          : 'Three lumens shaken loose. Light a lamp, and they will move with the shore.',
+      4.6,
+    );
+    j.save();
+  }
   /** The heart of the game: a lamp wakes, the sea climbs a step, and low places go under. */
   lightLamp(l) {
     const j = this.journey,
@@ -461,7 +509,14 @@ export class Game {
         return;
       }
       this.aim(j.nextLamp(this.traveller.pos));
-      this.hud.hint(j.lit === 6 ? 'Every lamp is awake. Go home.' : 'Hold Space off the railing to glide down. Press M to choose the next lamp.', 9);
+      this.hud.hint(
+        j.lit === 6
+          ? 'Every lamp is awake. Go home.'
+          : j.lit > 1 && !j.bellsMet
+            ? 'Something bright crossed the sky just now, and came down where the new shore is.'
+            : 'Hold Space off the railing to glide down. Press M to choose the next lamp.',
+        9,
+      );
     };
   }
   /** Call the skiff to the nearest open ground. */
@@ -520,6 +575,17 @@ export class Game {
         }
       }
     }
+    const { foot } = this.world.bells;
+    if (!j.bellsMet && !this.world.sea.rising && Math.hypot(foot.x - p.x, foot.z - p.z) < 75) {
+      j.bellsMet = true;
+      this.sound.play('found');
+      this.hud.banner(
+        'Found, for now',
+        'The Moon Bells',
+        j.step ? 'They live where the tide ends. Step on one.' : 'Seven of them, dozing on the dry floor. Step on one.',
+        4,
+      );
+    }
     for (const w of j.drown(this.world.sea.level)) {
       this.sound.play('lost');
       this.hud.banner('The tide has taken', w.name, `${w.keep} is the sea's again.`, 4);
@@ -544,6 +610,7 @@ export class Game {
       foot: { x: t.pos.x, z: t.pos.z, heading: t.heading },
       skiff: this.skiff.pos,
       crab: this.journey.crabMet || Math.hypot(this.world.crab.pos.x - t.pos.x, this.world.crab.pos.z - t.pos.z) < 260 ? this.world.crab.pos : null,
+      bells: this.journey.bellsMet ? this.world.bells.foot : null,
       target: this.target,
       wind: this.world.wind.angle,
       drops: this.drops(),

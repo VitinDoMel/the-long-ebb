@@ -197,6 +197,18 @@ export const CRAB_WALK = [
   [20, 230],
 ];
 
+/** Where the moon bells gather after 0..7 lamps: each time a shore no road goes to. `turn` is the way their stair sets out. */
+export const BLOOMS = [
+  { x: 170, z: 620, turn: 0 },
+  { x: 200, z: -260, turn: 3.6 },
+  { x: 60, z: -700, turn: 2.4 },
+  { x: 160, z: -160, turn: 4.8 },
+  { x: 60, z: 140, turn: 3.6 },
+  { x: 180, z: 440, turn: 6 },
+  { x: -280, z: -440, turn: 5.2 },
+  { x: -160, z: 240, turn: 4 },
+];
+
 /** Warm vents in the floor: a cloak held open over one goes up, not down. */
 export const VENTS = [
   [-430, 330],

@@ -1,0 +1,189 @@
+// The moon bells: seven great jellyfish that live wherever the tide ends. Step on one and it rings, and throws you to the next.
+// Every lamp moves the shore, so after every lamp they cross the sky to a new one, and the stair they hang in grows steeper.
+import * as THREE from 'three';
+import { Forge } from '../kit/forge.js';
+import { BLOOMS } from '../places.js';
+import { TIDES } from '../config.js';
+import { groundHeight } from '../world/terrain.js';
+import { dress } from '../world/atmosphere.js';
+import { ease, lerp, makeRandom, smoothstep } from '../kit/random.js';
+
+export const BELLS = 7;
+const SMALL = 20, // young ones, too light to ring
+  WIDE = 5.2,
+  APART = 13,
+  BEND = 0.28,
+  TINTS = ['#6fe3d6', '#7fc9ff', '#a9a6ff', '#e29cf5', '#ff9cc0', '#ffb98a', '#ffe08a'];
+
+/** How far the dome has dropped, `d` metres out from its crown. */
+const fall = (d) => 0.62 * WIDE * Math.pow(Math.min(1, d / WIDE), 2.4);
+/** How much higher each bell hangs than the last: almost level on the dry floor, a real climb once there is water. */
+const riseAt = (step) => (step ? 3 + step * 0.5 : 1.2);
+
+/** Where the seven hang at each tide: the first at the water's edge, the rest curling up and out over the sea. */
+const STAIRS = () =>
+  BLOOMS.map(({ x, z, turn }, step) => {
+    const foot = Math.max(groundHeight(x, z), TIDES[step]) + 1.1,
+      stair = [];
+    for (let i = 0; i < BELLS; i++) {
+      stair.push(new THREE.Vector3(x, Math.max(foot + i * riseAt(step), groundHeight(x, z) + 1.1), z));
+      x += Math.cos(turn + (i + 1) * BEND) * APART;
+      z += Math.sin(turn + (i + 1) * BEND) * APART;
+    }
+    return stair;
+  });
+
+/** One bell of radius 1 with its crown at the origin: a scalloped skin the light comes through, and a lit clover inside. */
+function shapes() {
+  const f = new Forge(230),
+    sides = 18,
+    ring = (r, y, scallop = 0) =>
+      Array.from({ length: sides }, (_, i) => {
+        const a = (i / sides) * Math.PI * 2,
+          k = r * (1 - (i % 2) * scallop);
+        return [Math.cos(a) * k, y + (i % 2) * scallop * 0.7, Math.sin(a) * k];
+      });
+  f.shade = 0.04;
+  f.on('double', () => {
+    f.loft(
+      [
+        ring(0.01, 0),
+        ring(0.3, -0.03),
+        ring(0.6, -0.16),
+        ring(0.84, -0.36),
+        ring(0.98, -0.6),
+        ring(1, -0.74, 0.09),
+        ring(0.8, -0.7),
+        ring(0.2, -0.42),
+      ],
+      (r, i) => (r === 5 ? '#ffffff' : r === 4 ? '#fff0f4' : r > 5 ? '#b9a8dc' : (i >> 1) % 3 ? '#e9e2ff' : '#ffffff'),
+      true,
+    );
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2,
+        r = i % 3 ? 0.86 : 0.34,
+        long = i % 3 ? 1.5 : 2.1,
+        wide = i % 3 ? 0.035 : 0.11,
+        at = (k, side) => [
+          Math.cos(a) * r - Math.sin(a) * side * wide * (1 - k * 0.8),
+          -0.62 - k * long,
+          Math.sin(a) * r + Math.cos(a) * side * wide * (1 - k * 0.8),
+        ];
+      for (let k = 0; k < 8; k++) f.quad(k % 2 ? '#ffffff' : '#e3d3ff', at(k / 8, -1), at(k / 8, 1), at((k + 1) / 8, 1), at((k + 1) / 8, -1));
+    }
+  });
+  f.on('glow', () => {
+    for (let i = 0; i < 4; i++)
+      f.ring('#fff6dc', Math.cos(i * 1.571) * 0.27, -0.24, Math.sin(i * 1.571) * 0.27, 0.17, 0.04, Math.PI / 2, 0, 0, Math.PI * 2, 10);
+    f.ball('#ffffff', 0, -0.4, 0, 0.13, 0.2, 0.13, 1);
+  });
+  return [f.geometry('double'), f.geometry('glow')];
+}
+
+const SWAY = /* glsl */ `
+float loose = max(0.0, -0.62 - transformed.y), own = instanceMatrix[3].x * 0.7;
+transformed.x += sin(uTime * 1.5 + transformed.y * 3.2 + own) * loose * 0.16;
+transformed.z += cos(uTime * 1.2 + transformed.y * 2.7 + own) * loose * 0.16;`;
+
+export class MoonBells {
+  constructor(scene) {
+    const [skin, heart] = shapes(),
+      all = BELLS + SMALL,
+      rnd = makeRandom(77);
+    this.stairs = STAIRS();
+    this.skin = new THREE.InstancedMesh(
+      skin,
+      dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.74 }), {
+        key: 'moon-bell',
+        vertex: SWAY,
+        color: 'diffuseColor.a *= smoothstep(uSea - 5.0, uSea + 0.2, vAirWorld.y);',
+        glow: `float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0);
+outgoingLight += diffuseColor.rgb * (uSunColor * 0.22 + 0.16 + uNight * 0.45 + rim * 0.7);
+diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
+      }),
+      all,
+    );
+    this.heart = new THREE.InstancedMesh(
+      heart,
+      dress(new THREE.MeshBasicMaterial({ vertexColors: true }), { key: 'moon-heart', glow: 'outgoingLight *= 1.3 + uNight * 0.9;' }),
+      all,
+    );
+    this.skin.castShadow = true;
+    this.skin.renderOrder = 5; // over the water, which is drawn at 4
+    for (const m of [this.skin, this.heart]) {
+      m.frustumCulled = false;
+      scene.add(m);
+    }
+    this.list = Array.from({ length: all }, (_, i) => {
+      const big = i < BELLS;
+      return {
+        big,
+        size: big ? WIDE : 0.7 + rnd() * 1.3,
+        tint: new THREE.Color(TINTS[big ? i : i % BELLS]),
+        near: big ? i : Math.floor(rnd() * BELLS), // a young one keeps close to one of the seven
+        turn: rnd() * 6.28,
+        reach: 8 + rnd() * 9,
+        lift: rnd() * 11 - 3,
+        pos: new THREE.Vector3(),
+        since: 9, // seconds since it last rang
+        glow: 0,
+      };
+    });
+    this.rung = new Set();
+    this.step = this.from = 0;
+    this.o = new THREE.Object3D();
+    this.c = new THREE.Color();
+  }
+  /** The bell at the water's edge, where a peal begins. */
+  get foot() {
+    return this.list[0].pos;
+  }
+  /** Rings the bell under a pair of feet, if there is one. Returns its place in the peal and how hard it throws. */
+  touch({ pos, vel }) {
+    if (vel.y > 1) return null;
+    for (let i = 0; i < BELLS; i++) {
+      const b = this.list[i],
+        d = Math.hypot(pos.x - b.pos.x, pos.z - b.pos.z),
+        over = pos.y - (b.pos.y - fall(d));
+      if (d > WIDE || over > 0.2 || over < -2.4) continue;
+      b.since = 0;
+      this.rung.add(i);
+      return { i, throwUp: Math.sqrt(46 * (riseAt(this.step) + 4)) }; // enough to clear the next crown by four metres
+    }
+    return null;
+  }
+  update(dt, time, sea) {
+    const step = TIDES.indexOf(sea.target);
+    if (step !== this.step) {
+      this.from = this.step;
+      this.step = step;
+      this.rung.clear();
+    }
+    const { o, c } = this;
+    this.list.forEach((b, i) => {
+      // they leave one after another, and arrive with the tide
+      const k = sea.rising ? smoothstep(b.near * 0.05, 0.7 + b.near * 0.05, sea.clock) : 1,
+        a = this.stairs[this.from][b.near],
+        z = this.stairs[this.step][b.near],
+        spin = time * (b.big ? 0 : 0.11) + b.turn,
+        reach = b.big ? 0 : b.reach;
+      b.pos.set(
+        lerp(a.x, z.x, k) + Math.cos(spin) * reach,
+        lerp(a.y, z.y, k) + Math.sin(Math.PI * k) * 60 + (b.big ? 0 : b.lift) + Math.sin(time * 0.8 + b.turn) * (b.near ? 0.45 : 0.1),
+        lerp(a.z, z.z, k) + Math.sin(spin) * reach,
+      );
+      b.since += dt;
+      b.glow = ease(b.glow, this.rung.has(b.near) ? 1 : 0, 3, dt);
+      const pulse = Math.sin(time * 1.7 + b.turn) * 0.045 - Math.cos(b.since * 13) * Math.exp(-b.since * 3.2) * 0.42;
+      o.position.copy(b.pos);
+      o.rotation.set(Math.sin(time * 0.5 + b.turn) * 0.05, b.turn, Math.cos(time * 0.43 + b.turn) * 0.05);
+      o.scale.set(b.size * (1 - pulse * 0.4), b.size * (1 + pulse), b.size * (1 - pulse * 0.4));
+      o.updateMatrix();
+      for (const m of [this.skin, this.heart]) {
+        m.setMatrixAt(i, o.matrix);
+        m.setColorAt(i, c.copy(b.tint).multiplyScalar(1 + b.glow * 0.38));
+        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+      }
+    });
+  }
+}

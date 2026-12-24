@@ -175,6 +175,10 @@ export class Chart {
       drawWonder(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', 1.35);
       drawLabel(g, 'Old Tenement', toMap(view.crab.x), toMap(view.crab.z) + 32, 16);
     }
+    if (view.bells) {
+      drawWonder(g, toMap(view.bells.x), toMap(view.bells.z), 'bells', 1.2);
+      drawLabel(g, 'Moon Bells', toMap(view.bells.x), toMap(view.bells.z) + 32, 16);
+    }
     if (view.target && !PLACES.includes(view.target)) drawFlag(g, toMap(view.target.x), toMap(view.target.z));
     drawBoat(g, toMap(view.skiff.x), toMap(view.skiff.z));
     drawTraveller(g, toMap(view.foot.x), toMap(view.foot.z), view.foot.heading, 1.5);
@@ -212,6 +216,7 @@ export class Chart {
       g.stroke();
     }
     if (view.crab) drawWonder(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', 0.8);
+    if (view.bells) drawWonder(g, toMap(view.bells.x), toMap(view.bells.z), 'bells', 0.8);
     drawBoat(g, toMap(view.skiff.x), toMap(view.skiff.z), 0.7);
     drawTraveller(g, cx, cz, view.foot.heading, 0.85);
     g.restore();

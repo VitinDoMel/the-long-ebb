@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { WALK } from '../config.js';
 import { floorAt, pushOut } from './solids.js';
 import { groundNormal } from '../world/terrain.js';
-import { TravellerModel } from '../characters/traveller-model.js';
 import { ease, wrapAngle, clamp } from '../kit/random.js';
 
 const nudge = { x: 0, z: 0 },
   normal = new THREE.Vector3();
 
 export class Traveller {
-  constructor(scene) {
-    this.model = new TravellerModel(scene);
+  /** model: the figure that acts out what happens here. */
+  constructor(model) {
+    this.model = model;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.heading = -Math.PI / 2;
@@ -32,6 +32,13 @@ export class Traveller {
     this.heading = heading;
     this.grounded = true;
     this.gliding = false;
+  }
+  /** Thrown into the air by something underfoot; the cloak may open straight away. */
+  toss(speed) {
+    this.vel.y = speed;
+    this.grounded = false;
+    this.gliding = false;
+    this.air = 1;
   }
   /** wish: { x, z } direction in the world (length 0..1), run, jump (pressed), hold (held) */
   update(dt, wish, wind, sea, lift) {

@@ -355,7 +355,7 @@ export class Hud {
     el.innerHTML = `<small>The first evening with a sea</small><h2>The sea came home</h2><p>${word}</p>
 <h3>On the hill</h3><ul class="people">${people.join('')}</ul>
 <h3>On the shelf, ${journey.kept} of 11</h3><ul class="things">${things.join('')}</ul>
-<p class="road">${km(skiff.sailed)} sailed and ${km(traveller.walked)} walked in ${Math.round(journey.time / 60)} minutes. ${wonders} of 10 wonders on the chart. ${journey.gathered} lumens burnt.</p>
+<p class="road">${km(skiff.sailed)} sailed and ${km(traveller.walked)} walked in ${Math.round(journey.time / 60)} minutes. ${wonders} of 10 wonders on the chart. ${journey.gathered} lumens burnt.${journey.peals.length ? ` The moon bells rang whole for you on ${journey.peals.length === 1 ? 'one shore' : `${journey.peals.length} shores`}.` : ''}</p>
 <button>Sail the new sea</button>`;
     $('#hint').classList.remove('on');
     el.hidden = false;

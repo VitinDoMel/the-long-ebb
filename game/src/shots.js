@@ -155,15 +155,34 @@ const SCENES = {
     game.journey.lumens = 3;
     return onFoot(game, { x: -89.1, z: -751, heading: -0.6, yaw: -1.6, pitch: -0.045, zoom: 1.3, aim: 'candle', steps: 90 });
   },
-  /** Five lamps lit: cloak open over the ferry, with the sea back in the roads below. */
+  /** Five lamps lit, just after sundown: cloak open over the moon bells' stair, three of the seven already rung. */
   glide(game) {
-    setHour(17.6);
+    setHour(20.2);
     veteran(game, ['penny', 'stilt', 'tooth', 'candle', 'marrow'], ALL);
-    game.journey.crabMet = true;
-    game.journey.lumens = 5;
+    Object.assign(game.journey, { crabMet: true, bellsMet: true, lumens: 5 });
     told(game, ['tam', 'quill', 'pell', 'bray', 'hob']);
-    crabAt(game, 200);
-    return aloft(game, { x: 100, z: 430, up: 50, heading: -1.15, yaw: -1.1, pitch: 0.17, aim: 'far' });
+    crabAt(game, 170);
+    const { rung, stairs } = game.world.bells,
+      stair = stairs[5];
+    const plan = aloft(game, {
+      x: stair[0].x - 6,
+      z: stair[0].z + 9,
+      up: 0,
+      heading: 5.9,
+      yaw: 6.12,
+      pitch: 0.06,
+      zoom: 0.95,
+      aim: 'far',
+      steps: 50,
+    });
+    game.traveller.pos.y = stair[4].y + 1;
+    return {
+      ...plan,
+      each() {
+        plan.each();
+        for (const i of [0, 1, 2]) rung.add(i);
+      },
+    };
   },
 };
 

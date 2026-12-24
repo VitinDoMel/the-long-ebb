@@ -3,6 +3,7 @@ import { clamp } from '../kit/random.js';
 
 const SCALE = [146.83, 164.81, 196, 220, 246.94, 293.66, 329.63, 392, 440, 493.88, 587.33];
 const ROOTS = [73.42, 98, 82.41, 110];
+const MOON = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 739.99]; // the seven moon bells, lowest first
 
 export class Sound {
   constructor() {
@@ -129,6 +130,12 @@ export class Sound {
       [0.5, 0.5, 5.5],
     ].forEach(([m, v, l]) => this.tone(freq * m, { len: l, vol: vol * v, attack: 0.004, hall: 1 }));
   }
+  /** The note of one moon bell, 0 to 6, with the soft thump of being thrown. */
+  moonBell(i) {
+    if (!this.ctx) return;
+    this.bell(MOON[i], 0.12);
+    this.puff(170, 0.35, 0.6);
+  }
   play(name) {
     if (!this.ctx) return;
     if (name === 'lumen')
@@ -155,6 +162,7 @@ export class Sound {
       [440, 554.4, 659.3, 880].forEach((f, i) => this.tone(f, { at: 0.1 + i * 0.1, len: 1.8, vol: 0.1 }));
     } else if (name === 'page') this.puff(2600, 0.14, 0.16, 0.6);
     else if (name === 'lost') [392, 311, 233].forEach((f, i) => this.tone(f, { at: i * 0.35, len: 2.4, vol: 0.12, type: 'triangle' }));
+    else if (name === 'peal') MOON.forEach((f, i) => this.tone(f * 2, { at: 0.35 + i * 0.09, len: 2.6, vol: 0.075, attack: 0.006, hall: 1 }));
     else if (name === 'whale')
       [0, 3.1, 6.4].forEach((at, i) => {
         this.tone([110, 146.8, 98][i], { at, len: 2.8, vol: 0.17, attack: 0.7, slide: [70, -50, 95][i], hall: 1 });

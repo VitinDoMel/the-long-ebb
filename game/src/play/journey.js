@@ -19,6 +19,8 @@ export class Journey {
     this.done = false;
     this.boarded = false;
     this.taught = [];
+    this.bellsMet = false;
+    this.peals = []; // the tides at which all seven moon bells were rung in one flight
     this.folk = {}; // who has been spoken to: 'warned' in time, or 'wet'
   }
   get lit() {
@@ -106,6 +108,8 @@ export class Journey {
           time: this.time,
           gifts: [...this.gifts],
           crabMet: this.crabMet,
+          bellsMet: this.bellsMet,
+          peals: this.peals,
           told: this.told,
           done: this.done,
           boarded: this.boarded,

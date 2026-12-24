@@ -1,9 +1,22 @@
-// Starts The Long Ebb: loads the world a slice at a time, runs the frame loop, and moves between title, play, chart and pause.
+// The Long Ebb. A sea has drained away; you walk and sail its floor, and every lighthouse you wake brings the water up a step.
+// So the map is played twice: what lies low is worth reaching before you light, and what lies high is reached by boat after.
+//
+//   play/        the rules: game.js (what each key does, lamps and tides), journey.js (progress and saving), skiff.js (sailing),
+//                traveller.js (running, swimming, gliding), route.js (the lit course), lumens.js, keepsakes.js, homecoming.js (the end)
+//   characters/  who lives here: old-tenement.js (a walking crab with a house on it), wayfarers.js (six people to warn before the
+//                tide), moon-bells.js (a stair of jellyfish that follows the shore), whales.js, sky-rays.js, and Oona herself
+//   world/       the floor and what grows on it, the sea, wind lanes, warm vents, sky, light and air
+//   landmarks/   seven lighthouses, ten wonders, the village on the hill
+//   view/        camera, HUD, the chart that inks itself as you explore, sound, bloom and colour, quality steps
+//   kit/         the paper-model workshop every shape is cut in, and seeded random numbers
+//   places.js    the gazetteer: every named place, road, vent and shore;  config.js  every number the world is tuned by
+//
+// This file loads the world a slice at a time, runs the frame loop, and moves between title, play, chart and pause.
 import * as THREE from 'three';
-import { Input } from './play/input.js';
-import { Journey } from './play/journey.js';
-import { Hud } from './view/hud.js';
 import { Game } from './play/game.js';
+import { Journey } from './play/journey.js';
+import { Input } from './play/input.js';
+import { Hud } from './view/hud.js';
 import { Sound } from './view/sound.js';
 import { orbitShot } from './view/camera-rig.js';
 import { stageShot } from './shots.js';

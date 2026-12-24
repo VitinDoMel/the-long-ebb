@@ -1,25 +1,26 @@
 // Puts the whole world together, in the order it has to exist: floor, wonders, lamps, growth, sea, weather, creatures.
 import * as THREE from 'three';
-import { Lumens } from '../play/lumens.js';
-import { Wayfarers } from '../characters/wayfarers.js';
-import { Vents } from './vents.js';
-import { Keepsakes } from '../play/keepsakes.js';
-import { Wind } from './wind.js';
 import { Sea } from './sea.js';
 import { OldTenement } from '../characters/old-tenement.js';
-import { Trails } from './trails.js';
-import { TideLitter } from './tide-litter.js';
-import { layFloor } from './terrain.js';
-import { GroundMesh } from './ground-mesh.js';
-import { turnSky, air } from './atmosphere.js';
-import { makeSky } from './sky.js';
+import { Wayfarers } from '../characters/wayfarers.js';
+import { MoonBells } from '../characters/moon-bells.js';
+import { Whales } from '../characters/whales.js';
+import { Lumens } from '../play/lumens.js';
+import { Keepsakes } from '../play/keepsakes.js';
+import { Vents } from './vents.js';
+import { SkyRays } from '../characters/sky-rays.js';
+import { Wind } from './wind.js';
 import { Lighthouses } from '../landmarks/lighthouses.js';
-import { Flora } from './flora.js';
 import { raiseWonders } from '../landmarks/wonders.js';
 import { raiseLanternHead } from '../landmarks/lantern-head.js';
+import { layFloor } from './terrain.js';
+import { GroundMesh } from './ground-mesh.js';
+import { Flora } from './flora.js';
+import { TideLitter } from './tide-litter.js';
+import { Trails } from './trails.js';
 import { Puddles } from './puddles.js';
-import { SkyRays } from '../characters/sky-rays.js';
-import { Whales } from '../characters/whales.js';
+import { turnSky, air } from './atmosphere.js';
+import { makeSky } from './sky.js';
 
 export class World {
   constructor() {
@@ -59,6 +60,7 @@ export class World {
     yield [0.94, 'Waking the wind'];
     this.rays = new SkyRays(s);
     this.whales = new Whales(s);
+    this.bells = new MoonBells(s);
     this.crab = new OldTenement(s);
     this.lumens = new Lumens(s);
     this.keepsakes = new Keepsakes(s);
@@ -86,6 +88,7 @@ export class World {
     this.lighthouses.update(dt, time);
     this.rays.update(dt, time, skiff);
     this.whales.update(dt, this.sea.level, skiff);
+    this.bells.update(dt, time, this.sea);
     this.trails.update(dt);
   }
 }
