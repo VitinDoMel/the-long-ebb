@@ -23,7 +23,7 @@ function setChart(open) {
   if (open) { input.release(); drawChart(); } else input.grab();
 }
 function drawChart() { game.chart.draw($('#sheet'), game.chartView()); hud.marks(game.journey, game.traveller.pos, game.target, (p) => { game.aim(p); sound.play('page'); drawChart(); }); }
-$('#sheet').addEventListener('click', (e) => { const b = e.target.getBoundingClientRect(), k = b.width / e.target.offsetWidth * 0.5 * parseFloat(getComputedStyle(document.documentElement).fontSize), w = game.chart.toWorld((e.clientX - b.left - k) / (b.width - 2 * k), (e.clientY - b.top - k) / (b.height - 2 * k)); game.aim(game.chart.nearest(w, game.journey.places) ?? { ...w, id: 'mark', name: 'Your mark', kind: 'mark' }); sound.play('page'); drawChart(); });
+$('#sheet').addEventListener('click', (e) => { const b = e.target.getBoundingClientRect(), k = e.target.clientLeft, w = game.chart.toWorld((e.clientX - b.left - k) / (b.width - 2 * k), (e.clientY - b.top - k) / (b.height - 2 * k)); game.aim(game.chart.nearest(w, game.journey.places) ?? { ...w, id: 'mark', name: 'Your mark', kind: 'mark' }); sound.play('page'); drawChart(); });
 
 function start(resume) {
   $('#title').hidden = true; hud.show('#hud', true); sound.start(); input.grab();

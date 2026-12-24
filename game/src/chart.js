@@ -4,16 +4,18 @@ import { WORLD, TIDES } from './config.js';
 import { heights, roadLines } from './terrain.js';
 import { DEPTH_INKS, depthInk } from './ground-mesh.js';
 import { PLACES } from './places.js';
-import { clamp } from './random.js';
+import { clamp, makeRandom } from './random.js';
+import { sewCloth, drawWonder, drawLight, drawLabel, drawFlag, drawTraveller, drawBoat, drawRose } from './chart-signs.js';
 
-const SIZE = 800, N = WORLD.cells + 1, SEE = 200, PAPER = '#f4e6c8', INK = '#3a2f4d', RED = '#d23f2c';
+const SIZE = 800, N = WORLD.cells + 1, SEE = 200, CLOTH = '#262a5c', RED = '#d23f2c';
 const toMap = (v) => ((v + WORLD.half) / WORLD.size) * SIZE;
 const canvas = (w, h = w) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 export class Chart {
   constructor() {
-    this.base = canvas(SIZE); this.veil = canvas(SEE); this.sheet = canvas(SIZE);
-    const v = this.veil.getContext('2d'); v.fillStyle = PAPER; v.fillRect(0, 0, SEE, SEE);
+    this.base = canvas(SIZE); this.veil = canvas(SEE); this.sheet = canvas(SIZE); this.cloth = canvas(SIZE); this.cover = canvas(SIZE);
+    sewCloth(this.cloth.getContext('2d'), SIZE, makeRandom(61));
+    const v = this.veil.getContext('2d'); v.fillStyle = CLOTH; v.fillRect(0, 0, SEE, SEE);
     this.stamps = []; this.last = null; this.level = null; this.dirty = true; this.hover = null;
   }
   /** Paint depth, relief, contours, roads and tide for the current sea level. */
@@ -25,8 +27,8 @@ export class Chart {
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       const h = at(x, y), r = at(x + 1.5, y), b = at(x, y + 1.5), o = (y * SIZE + x) * 4;
       const ink = inks[clamp(Math.round(h) + 100, 0, 239)], shade = clamp(1 + (h - r) * 0.055 + (h - b) * 0.075, 0.62, 1.3);
-      let R = ink[0] * 0.8 + 50, G = ink[1] * 0.8 + 48, B = ink[2] * 0.8 + 40;
-      if (h < level) { const k = clamp((level - h) / 26, 0, 1); R = 122 - k * 92; G = 205 - k * 105; B = 204 - k * 62; }
+      let R = ink[0] * 0.98 + 22, G = ink[1] * 0.96 + 16, B = ink[2] * 0.94 + 10;
+      if (h < level) { const k = clamp((level - h) / 26, 0, 1); R = 84 - k * 70; G = 208 - k * 118; B = 206 - k * 66; }
       R *= shade; G *= shade; B *= shade;
       const band = Math.floor(h / 7), line = band !== Math.floor(r / 7) || band !== Math.floor(b / 7);
       if (line) { R = R * 0.72 + 14; G = G * 0.72 + 8; B = B * 0.72 + 20; }
@@ -51,30 +53,32 @@ export class Chart {
   }
   compose() {
     if (!this.dirty) return this.sheet;
-    const g = this.sheet.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(this.base, 0, 0); g.drawImage(this.veil, 0, 0, SIZE, SIZE); this.dirty = false; return this.sheet;
+    const g = this.sheet.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(this.base, 0, 0);
+    // the cloth, wherever it has not been inked over yet
+    const c = this.cover.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.cloth, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(this.veil, 0, 0, SIZE, SIZE);
+    g.drawImage(this.cover, 0, 0); this.dirty = false; return this.sheet;
   }
   /** Full chart. view: { places:{id:{known,found,lit,lost}}, route, foot, skiff, crab, target, headingOf } */
   draw(target, view) {
     const g = target.getContext('2d'), W = target.width, s = W / SIZE; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.compose(), 0, 0, W, W);
     g.setTransform(s, 0, 0, s, 0, 0);
-    g.strokeStyle = 'rgba(58,47,77,.16)'; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 8; i++) { g.moveTo((i * SIZE) / 8, 0); g.lineTo((i * SIZE) / 8, SIZE); g.moveTo(0, (i * SIZE) / 8); g.lineTo(SIZE, (i * SIZE) / 8); } g.stroke();
     this.course(g, view, 5);
-    for (const p of PLACES) { const st = view.places[p.id]; if (st.known) this.mark(g, p, st, view.target === p, 1.55); }
-    if (view.crab) { this.glyph(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', RED, 1.6); this.label(g, 'Old Tenement', toMap(view.crab.x), toMap(view.crab.z) + 25, 15); }
-    if (view.target && !PLACES.includes(view.target)) this.flag(g, toMap(view.target.x), toMap(view.target.z));
-    this.boat(g, toMap(view.skiff.x), toMap(view.skiff.z)); this.arrow(g, toMap(view.foot.x), toMap(view.foot.z), view.foot.heading, 1.5);
-    this.rose(g, 722, 78, view.wind);
+    for (const p of PLACES) { const st = view.places[p.id]; if (st.known) this.mark(g, p, st, view.target === p, 1.3); }
+    if (view.crab) { drawWonder(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', 1.35); drawLabel(g, 'Old Tenement', toMap(view.crab.x), toMap(view.crab.z) + 32, 16); }
+    if (view.target && !PLACES.includes(view.target)) drawFlag(g, toMap(view.target.x), toMap(view.target.z));
+    drawBoat(g, toMap(view.skiff.x), toMap(view.skiff.z)); drawTraveller(g, toMap(view.foot.x), toMap(view.foot.z), view.foot.heading, 1.5);
+    drawRose(g, 722, 82, view.wind);
   }
   /** The little round chart in the corner, north up, centred on Oona. */
   drawSmall(target, view) {
     const g = target.getContext('2d'), W = target.width, span = 640, s = W / ((span / WORLD.size) * SIZE), cx = toMap(view.foot.x), cz = toMap(view.foot.z);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip(); g.fillStyle = PAPER; g.fillRect(0, 0, W, W);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip(); g.fillStyle = CLOTH; g.fillRect(0, 0, W, W);
     g.setTransform(s, 0, 0, s, W / 2 - cx * s, W / 2 - cz * s); g.drawImage(this.compose(), 0, 0);
     this.course(g, view, 3.4);
-    for (const p of PLACES) { const st = view.places[p.id]; if (st.known) this.mark(g, p, st, view.target === p, 0.92, true); }
+    for (const p of PLACES) { const st = view.places[p.id]; if (st.known) this.mark(g, p, st, view.target === p, 0.78, true); }
     for (const l of view.drops) { g.beginPath(); g.ellipse(toMap(l.x), toMap(l.z), 4.6, 6.4, 0, 0, 7); g.fillStyle = '#25c4bd'; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.fill(); g.stroke(); }
-    if (view.crab) this.glyph(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', RED, 0.95);
-    this.boat(g, toMap(view.skiff.x), toMap(view.skiff.z), 0.7); this.arrow(g, cx, cz, view.foot.heading, 0.85); g.restore();
+    if (view.crab) drawWonder(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', 0.8);
+    drawBoat(g, toMap(view.skiff.x), toMap(view.skiff.z), 0.7); drawTraveller(g, cx, cz, view.foot.heading, 0.85); g.restore();
   }
   course(g, view, w) {
     const r = view.route; if (!r.target) return;
@@ -83,29 +87,9 @@ export class Chart {
   }
   mark(g, p, st, aimed, k, bare = false) {
     const x = toMap(p.x), y = toMap(p.z);
-    if (aimed) { g.beginPath(); g.arc(x, y, 14 * k, 0, 7); g.strokeStyle = RED; g.lineWidth = 2.4 * k; g.stroke(); }
-    if (p.kind === 'wonder') this.glyph(g, x, y, st.kept ? 'kept' : st.lost ? 'lost' : 'wonder', st.lost ? '#4a7f97' : '#6d3f86', k); else this.glyph(g, x, y, p.kind === 'home' ? 'home' : 'light', st.lit ? '#f0a21c' : INK, k * (p.kind === 'home' ? 1.2 : 1.1), st.lit);
-    if (!bare) this.label(g, p.name, x, y + 16 * k, 17);
-  }
-  label(g, text, x, y, size) { g.font = `700 ${size}px "Alegreya Sans SC"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = 'rgba(255,246,222,.94)'; g.strokeText(text, x, y); g.fillStyle = INK; g.fillText(text, x, y); }
-  glyph(g, x, y, kind, ink, k, lit) {
-    g.save(); g.translate(x, y); g.scale(k, k); g.lineWidth = 1.4; g.strokeStyle = '#fff6df'; g.fillStyle = ink; g.beginPath();
-    if (kind === 'light' || kind === 'home') {
-      if (lit) { g.save(); g.fillStyle = 'rgba(255,196,70,.5)'; g.beginPath(); g.arc(0, -4, 13, 0, 7); g.fill(); g.strokeStyle = '#f0a21c'; for (let i = 0; i < 8; i++) { const a = i * 0.785; g.moveTo(Math.cos(a) * 11, -4 + Math.sin(a) * 11); g.lineTo(Math.cos(a) * 15, -4 + Math.sin(a) * 15); } g.stroke(); g.restore(); g.beginPath(); }
-      g.moveTo(-5, 8); g.lineTo(-3, -4); g.lineTo(-4.5, -4); g.lineTo(-4.5, -6); g.lineTo(-3, -6); g.lineTo(-3, -9); g.lineTo(0, -12); g.lineTo(3, -9); g.lineTo(3, -6); g.lineTo(4.5, -6); g.lineTo(4.5, -4); g.lineTo(3, -4); g.lineTo(5, 8); g.closePath();
-    } else if (kind === 'crab') { g.ellipse(0, 0, 8, 5.4, 0, 0, 7); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.rect(s * (8 + (i % 2)) - 2, -5 + i * 4, 4, 1.8); } g.rect(-4, -11, 8, 8); }
-    else { for (let i = 0; i < 4; i++) { const a = i * 1.5708; g.lineTo(Math.cos(a) * 9, Math.sin(a) * 9); g.lineTo(Math.cos(a + 0.785) * 3.6, Math.sin(a + 0.785) * 3.6); } g.closePath(); }
-    g.stroke(); g.fill();
-    if (kind === 'kept') { g.fillStyle = '#ffd45e'; g.beginPath(); g.arc(0, 0, 3.4, 0, 7); g.fill(); }
-    g.restore();
-  }
-  flag(g, x, y) { g.fillStyle = RED; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 24); g.stroke(); g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x + 17, y - 18); g.lineTo(x, y - 12); g.fill(); }
-  arrow(g, x, y, heading, k) { g.save(); g.translate(x, y); g.rotate(heading); g.scale(k, k); g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, 7); g.lineTo(-3.5, 0); g.lineTo(-7, -7); g.closePath(); g.lineWidth = 3.4; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#128089'; g.fill(); g.restore(); }
-  boat(g, x, y, k = 1.2) { g.save(); g.translate(x, y); g.scale(k, k); g.lineWidth = 2.4; g.strokeStyle = '#fff'; g.fillStyle = RED; g.beginPath(); g.moveTo(-8, 3); g.lineTo(8, 3); g.lineTo(5, 8); g.lineTo(-5, 8); g.closePath(); g.moveTo(0, 1); g.lineTo(0, -11); g.lineTo(8, 1); g.closePath(); g.stroke(); g.fill(); g.restore(); }
-  rose(g, x, y, wind) {
-    g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fillStyle = 'rgba(255,246,222,.92)'; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
-    for (let i = 0; i < 8; i++) { g.save(); g.rotate(i * 0.785); g.beginPath(); g.moveTo(0, i % 2 ? -22 : -34); g.lineTo(6, -6); g.lineTo(-6, -6); g.fillStyle = i ? 'rgba(58,47,77,.45)' : INK; g.fill(); g.restore(); }
-    g.font = '700 15px "Alegreya Sans SC"'; g.textAlign = 'center'; g.fillStyle = INK; g.fillText('N', 0, -38); g.rotate(wind); g.beginPath(); g.moveTo(-34, 0); g.lineTo(22, 0); g.lineWidth = 6; g.strokeStyle = '#128089'; g.stroke(); g.beginPath(); g.moveTo(40, 0); g.lineTo(18, -11); g.lineTo(18, 11); g.fillStyle = '#128089'; g.fill(); g.restore();
+    if (aimed) { g.beginPath(); g.arc(x, y - 3 * k, 27 * k, 0, 7); g.strokeStyle = '#fff3d6'; g.lineWidth = 7 * k; g.stroke(); g.strokeStyle = RED; g.lineWidth = 4 * k; g.stroke(); }
+    if (p.kind === 'wonder') drawWonder(g, x, y, p.id, k, st); else drawLight(g, x, y, p.kind === 'home' ? RED : `#${p.ink.toString(16).padStart(6, '0')}`, k * (p.kind === 'home' ? 1.4 : 1.1), st.lit);
+    if (!bare) drawLabel(g, p.name, x, y + (p.kind === 'home' ? 32 : 26) * k, 18);
   }
   toWorld(u, v) { return { x: u * WORLD.size - WORLD.half, z: v * WORLD.size - WORLD.half }; }
   nearest(w, places, reach = 60) { let best = null, d = reach; for (const p of PLACES) { const k = Math.hypot(p.x - w.x, p.z - w.z); if (places[p.id].known && k < d) { d = k; best = p; } } return best; }

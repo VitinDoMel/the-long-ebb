@@ -34,7 +34,7 @@ const SCENES = {
   /** Four lamps lit, running down to the new shore with Old Tenement ahead and the course climbing to Old Marrow. */
   cover(game) { setHour(16.4); veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']); game.journey.lumens = 4; told(game, ['tam', 'quill', 'pell', 'bray']); crabAt(game, 315); return underSail(game, { x: 353, z: 241, heading: -0.12, yaw: 0.58, wind: -1, zoom: 0.6, pitch: 0.13, aim: 'marrow' }); },
   /** The chart, mid-voyage: what is inked, what is lit, where the next tide will reach. */
-  chart(game, stage) { setHour(10); veteran(game, ['penny', 'marrow', 'tooth'], ['marigold', 'grandmother', 'anchors']); crabAt(game, 700); game.journey.crabMet = true; know(game, ['stilt']); game.skiff.place(-250, 250, -2); game.traveller.place(-246, 246, -2); game.aim(placeById('candle')); return { steps: 4, done() { stage.openChart(); } }; },
+  chart(game, stage) { setHour(10); veteran(game, ['penny', 'marrow', 'tooth'], ['marigold', 'grandmother', 'anchors']); crabAt(game, 1050); game.journey.crabMet = true; know(game, ['stilt']); game.skiff.place(-250, 250, -2); game.traveller.place(-246, 246, -2); game.aim(placeById('candle')); return { steps: 4, done() { stage.openChart(); } }; },
   /** On foot after dark in Undertown, telling the lamplighter to leave before the tide takes the street. */
   undertown(game) { setHour(20.8); told(game, ['pell']); veteran(game, ['penny'], ['marigold']); game.journey.lumens = 3; return onFoot(game, { x: -89.1, z: -751, heading: -0.6, yaw: -1.6, pitch: -0.045, zoom: 1.3, aim: 'candle', steps: 90 }); },
   /** Five lamps lit: cloak open over the ferry, with the sea back in the roads below. */

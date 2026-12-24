@@ -54,8 +54,8 @@ html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--i
 #letter h2 { font: 700 2rem/1.05 var(--sc); }
 #letter p { font: italic 500 1.32rem/1.35 var(--serif); margin: .5rem 0 .6rem; }
 #letter em { font: 500 1.05rem var(--sans); opacity: .75; }
-#chart { position: fixed; inset: 0; display: flex; justify-content: center; gap: 1.6rem; padding: 1.3rem; background: #5b3d4c radial-gradient(circle at 40% 40%, #8a5a5c, #40294a); }
-#sheet { height: 100%; aspect-ratio: 1; border: .5rem solid var(--paper); outline: .16rem solid var(--ink); box-shadow: 0 1rem 3rem rgba(20,10,30,.55); cursor: crosshair; }
+#chart { position: fixed; inset: 0; display: flex; justify-content: center; gap: 1.4rem; padding: 1rem; background: #40294a radial-gradient(circle at 36% 45%, #a4605a, #4a2c4c 70%); }
+#sheet { height: 100%; aspect-ratio: 1; border: .3rem solid var(--brass); outline: .16rem solid var(--ink); box-shadow: 0 1rem 3rem rgba(20,10,30,.55); cursor: crosshair; }
 #legend { width: 27rem; background: var(--paper); padding: 1.3rem 1.5rem; display: flex; flex-direction: column; box-shadow: 0 1rem 3rem rgba(20,10,30,.45); overflow: hidden; }
 #legend h1 { font: 700 2.7rem/1 var(--sc); }
 #chartnote { font-size: 1.14rem; line-height: 1.25; font-weight: 500; margin: .35rem 0 .7rem; }
