@@ -343,7 +343,8 @@ export class Lighthouses {
     group.position.set(HOME.x, y, HOME.z);
     scene.add(group);
     addPost(HOME.x, HOME.z, 12.2, y - 5, y + 4);
-    addPost(HOME.x, HOME.z, 9.2, y, y + H + 0.15);
+    addPost(HOME.x, HOME.z, 8.7, y, y + H + 0.15); // the wall stands back from the edge, so that the ramp runs level on to the roof
+    addDeck(HOME.x, HOME.z, 9.4, y + H + 0.15, 0, 0);
     addBlock(HOME.x, HOME.z - 19, 4.2, 21, 0, y - 1, y + 0.05, y + H + 0.15, true);
     addPost(HOME.x, HOME.z, 2.2, y + H, y + H + 9);
     const lamp = new Lamp(group, H + 6, 900);
