@@ -45,6 +45,7 @@ export default async ({ page, open, snap }) => {
       out.push(`tide ${tide}: ${left.length} lumens, ${deep.length} under water`);
       const off = [...all.map((p) => [p.id, p]), ...left.map((l) => ['lumen', l])].filter(([, p]) => Math.max(Math.abs(p.x), Math.abs(p.z)) > 1080);
       out.push(`beyond the edge: ${off.map((o) => o[0])}`);
+      let longest = 0;
       for (const p of all) {
         const n = [];
         for (let k = 0; k < 3; k++) {
@@ -57,7 +58,10 @@ export default async ({ page, open, snap }) => {
           g.skiff.place(x > 0 ? x - 500 : x + 500, z, 0);
           run(2.5);
           tap('KeyR');
-          run(3);
+          let wait = 0;
+          do run(0.1);
+          while ((g.calling || g.whistled) && (wait += 0.1) < 40);
+          longest = Math.max(longest, wait);
           const t = g.traveller.pos,
             s = g.skiff.pos,
             d = Math.hypot(t.x - s.x, t.z - s.z);
@@ -105,6 +109,7 @@ export default async ({ page, open, snap }) => {
         out.push(`${p.id}: ${n.join('; ') || 'ok'}`);
       }
       g.traveller.place(-300, -600);
+      out.push(`longest wait for the skiff: ${longest.toFixed(1)} s`);
       run(1);
       g.journey.save(() => g.extra());
       longEbb.present(1);

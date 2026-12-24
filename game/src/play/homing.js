@@ -6,8 +6,8 @@ import { wrapAngle } from '../kit/random.js';
 
 const CELL = 2,
   FAR = 240, // beyond this it is a speck: it may come up from nearer by, but only from where nobody is looking
-  MOST = 20000, // squares looked at before settling for the best so far
-  GULP = 350; // and how many of them in one frame
+  MOST = 30000, // squares looked at before settling for the best so far
+  GULP = 300; // and how many of them in one frame
 const out = { x: 0, z: 0 };
 const key = (i, j) => (i + 4096) * 8192 + j + 4096;
 const at = (k) => [(Math.floor(k / 8192) - 4096) * CELL, ((k % 8192) - 4096) * CELL];
@@ -111,12 +111,12 @@ export class Homing {
           if (c >= (cost.get(n) ?? Infinity)) continue;
           cost.set(n, c);
           back.set(n, k);
-          heap.push(c + (toward ? Math.hypot(nx - toward.x, nz - toward.z) : 0), n);
+          heap.push(c + (toward ? 1.5 * Math.hypot(nx - toward.x, nz - toward.z) : 0), n);
         }
     }
     const way = [];
     for (let k = best; k !== undefined && k !== null; k = back.get(k)) way.push(at(k));
-    return { way: way.map(([x, z]) => ({ x, z })), score: least, size: done.size };
+    return { way: way.map(([x, z]) => ({ x, z })), score: least, done };
   }
   /** How good a berth is: beside her, in view and level first; then whatever is nearest. Under 10 is one she can simply walk to. */
   berth = (x, y, z) => {
@@ -196,10 +196,10 @@ export class Homing {
         const d = Math.hypot(x - this.who.x, z - this.who.z);
         return Math.max(0, 46 - d) + (this.unseen(x, y, z) ? 0 : 30);
       };
-      const { way, score: left, size } = yield* this.spread([k], rate, (s) => s === 0);
+      const { way, score: left, done } = yield* this.spread([k], rate, (s) => s === 0);
       if (left < 34 && way.length > 6) return { points: this.ease(way), score, moved: true };
-      if (size > 3000) return { points: this.ease(way), score, moved: true };
-      for (const [q, open] of this.open) if (open) tried.add(q); // a closed yard: look outside it
+      if (done.size > 3000) return { points: this.ease(way), score, moved: true };
+      for (const q of done) tried.add(q); // a closed yard: look outside it
     }
     return null;
   }

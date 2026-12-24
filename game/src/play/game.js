@@ -674,7 +674,7 @@ export class Game {
         blocked = hers < 3.1 && (t.pos.x - s.pos.x) * dx + (t.pos.z - s.pos.z) * dz > 0 && Math.abs(t.pos.y - s.pos.y) < 3;
       // she has walked into its way: it holds off, and in the end it stays there
       if (blocked && (c.wait += dt) > 1.5) c.next = c.points.length;
-      c.speed = blocked ? 0 : Math.min(c.speed + 22 * dt, this.journey.gifts.has('whistle') ? 55 : 36, 2 + Math.sqrt(26 * left));
+      c.speed = blocked ? 0 : Math.min(c.speed + 22 * dt, Math.max(this.journey.gifts.has('whistle') ? 55 : 36, left / 4), 2 + Math.sqrt(26 * left));
       const go = Math.min(d, c.speed * dt);
       if (go === d) c.next++;
       s.heading = wrapAngle(s.heading + wrapAngle(Math.atan2(dz, dx) - s.heading) * (1 - Math.exp(-7 * dt)));

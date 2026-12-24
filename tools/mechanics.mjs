@@ -587,7 +587,16 @@ export default async ({ page, open, snap }) => {
       for (const one of w.list) {
         t.riding = false;
         const p = one.root.position;
-        t.place(p.x + 9, p.z + 7);
+        // from the open side, not off somebody's roof
+        for (const [x, z] of [
+          [9, 7],
+          [-9, 7],
+          [9, -7],
+          [-9, -7],
+        ]) {
+          t.place(p.x + x, p.z + z);
+          if (Math.abs(t.pos.y - ground(t.pos.x, t.pos.z)) < 1) break;
+        }
         hold('KeyW');
         const s = run(8, () => {
           toward(p);
