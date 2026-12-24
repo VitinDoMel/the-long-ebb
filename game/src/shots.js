@@ -1,6 +1,6 @@
 // The four scenes behind ?shot=: the real world, rules and HUD, played forward from a set moment so the same frame comes out each time.
 import { setHour } from './atmosphere.js';
-import { placeById, LIGHTS } from './places.js';
+import { placeById } from './places.js';
 import { roadLines } from './terrain.js';
 
 const lightUp = (game, ids) => { for (const l of game.world.lighthouses.list) if (ids.includes(l.place.id)) { game.journey.places[l.place.id].lit = true; l.lamp.light(true); } const step = game.journey.step; game.world.sea.setStep(step, true); game.chart.paint(game.world.sea.level, step); };
@@ -22,15 +22,22 @@ const onFoot = (game, { x, y, z, heading, yaw, pitch, zoom = 1, aim, run = false
   return { steps, each() { r.yaw = yaw; r.pitch = pitch; }, done() { g.aim(placeById(aim)); } };
 };
 
+/** In the air with the cloak open, `up` metres over the ground, leaning the way `heading` says. */
+const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps = 80 }) => {
+  const plan = onFoot(game, { x, z, heading, yaw, pitch, zoom, aim, steps }), t = game.traveller, keys = game.input;
+  t.pos.y += up; t.grounded = false; t.air = 1; game.rig.focus.copy(t.pos); keys.fresh.add('Space'); keys.held.add('Space');
+  return { ...plan, each() { game.rig.yaw = yaw; game.rig.pitch = pitch; t.heading = heading; } };
+};
+
 const SCENES = {
   /** Four lamps lit, running down to the new shore with Old Tenement ahead and the course climbing to Old Marrow. */
-  cover(game) { setHour(16.4); veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']); game.journey.lumens = 4; crabAt(game, 318); return underSail(game, { x: 287, z: 362, heading: 0.02, yaw: 0.05, wind: 0.9, zoom: 0.82, aim: 'marrow' }); },
+  cover(game) { setHour(16.4); veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']); game.journey.lumens = 4; crabAt(game, 318); return underSail(game, { x: 352, z: 236, heading: -0.05, yaw: 0.55, wind: -1.1, zoom: 0.62, pitch: 0.13, aim: 'marrow' }); },
   /** The chart, mid-voyage: what is inked, what is lit, where the next tide will reach. */
   chart(game, stage) { setHour(10); veteran(game, ['penny', 'marrow', 'tooth'], ['marigold', 'grandmother', 'anchors']); crabAt(game, 700); game.journey.crabMet = true; know(game, ['stilt']); game.skiff.place(-250, 250, -2); game.traveller.place(-246, 246, -2); game.aim(placeById('candle')); return { steps: 4, done() { stage.openChart(); } }; },
-  /** On foot after dark, down in Undertown before the tide takes it. */
-  lamp(game) { setHour(21); veteran(game, ['penny'], ['marigold']); game.journey.lumens = 3; return onFoot(game, { x: -89, z: -690, heading: -1.6, yaw: -1.62, pitch: 0.1, zoom: 0.85, aim: 'undertown', run: true, steps: 90 }); },
-  /** Six lamps lit: the same boat, afloat, over roads that are gone. */
-  tide(game) { setHour(19.0); veteran(game, LIGHTS.map((l) => l.id), ALL); game.journey.crabMet = true; game.journey.lumens = 5; crabAt(game, 1000); return underSail(game, { x: 215, z: 172, heading: -0.72, yaw: -0.7, wind: 0.6, aim: 'home' }); },
+  /** On foot after dark in Undertown, telling the lamplighter to leave before the tide takes the street. */
+  undertown(game) { setHour(21); veteran(game, ['penny'], ['marigold']); game.journey.lumens = 3; return onFoot(game, { x: -88.9, z: -744.6, heading: -0.75, yaw: -1.62, pitch: 0.04, zoom: 0.85, aim: 'candle', steps: 90 }); },
+  /** Five lamps lit: cloak open over the ferry, with the sea back in the roads below. */
+  glide(game) { setHour(17.6); veteran(game, ['penny', 'stilt', 'tooth', 'candle', 'marrow'], ALL); game.journey.crabMet = true; game.journey.lumens = 5; crabAt(game, 200); return aloft(game, { x: 100, z: 430, up: 50, heading: -1.15, yaw: -1.1, pitch: 0.17, aim: 'far' }); },
 };
 
 export async function stageShot(name, game, stage) {
@@ -39,4 +46,4 @@ export async function stageShot(name, game, stage) {
   for (let i = 0; i < (plan.steps ?? 60); i++) { plan.each?.(i); stage.advance(1 / 60); }
   plan.done?.(); stage.hud.quiet(); stage.present(1); await new Promise((r) => setTimeout(r, 450)); stage.present(1);
 }
-export { lightUp, know, wander, placeById };
+export { lightUp, know, wander, placeById, veteran, underSail, onFoot, crabAt, ALL, aloft };

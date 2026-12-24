@@ -21,7 +21,7 @@ const open = async (query = '') => { const t = Date.now(); await page.goto(`http
 const snap = (name, options = {}) => page.screenshot({ path: `.shots/${name}.png`, ...options });
 try {
   if (process.argv[2] === 'shots') {
-    const scenes = ['cover', 'chart', 'lamp', 'tide'];
+    const scenes = ['cover', 'chart', 'undertown', 'glide'];
     for (const [i, s] of scenes.entries()) if (!process.argv[3] || process.argv[3].split(',').includes(s)) {
       await open(`?shot=${s}`);
       const path = `screenshots/${i + 1}-${s}.jpg`; let quality = 92;
