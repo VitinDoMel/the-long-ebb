@@ -359,8 +359,11 @@ export class Skiff {
     if (this.afloat) {
       const e = 1.6;
       normal.set(sea.surface(p.x - e, p.z) - sea.surface(p.x + e, p.z), 2 * e, sea.surface(p.x, p.z - e) - sea.surface(p.x, p.z + e)).normalize();
-    } else if (this.grounded) groundNormal(p.x, p.z, normal, 1.7);
-    else normal.lerp(up, Math.min(1, dt * 1.5)).normalize();
+    } else if (this.grounded) {
+      groundNormal(p.x, p.z, normal, 1.7);
+      const lean = Math.hypot(normal.x, normal.z);
+      if (lean > 0.72) normal.set((normal.x / lean) * 0.72, 0.694, (normal.z / lean) * 0.72); // against a cliff she leans, but never lies down
+    } else normal.lerp(up, Math.min(1, dt * 1.5)).normalize();
     q.setFromUnitVectors(up, normal);
     q2.setFromAxisAngle(up, -this.heading - Math.PI / 2);
     q.multiply(q2);

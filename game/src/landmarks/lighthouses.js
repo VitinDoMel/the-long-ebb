@@ -273,7 +273,7 @@ export class Lighthouses {
       end = a0 + levels * TAU,
       gap = 0.36 * TAU;
     f.tube(STONE, 0, -3, 0, R + STAIR + 1.6, R + STAIR + 0.7, 3.12, 16);
-    towerBody(f, place, R, H);
+    towerBody(f, place, R, H - 0.06); // its cap just under the gallery boards
     windingStair(f, R, H, a0);
     lampRoom(f, R, H, end - gap, gap, place.style);
     const foot = a0 - 0.14;
@@ -344,7 +344,7 @@ export class Lighthouses {
     scene.add(group);
     addPost(HOME.x, HOME.z, 12.2, y - 5, y + 4);
     addPost(HOME.x, HOME.z, 9.2, y, y + H + 0.15);
-    addBlock(HOME.x, HOME.z - 19, 4.2, 21, 0, y - 1, y + 0.05, y + H + 0.15);
+    addBlock(HOME.x, HOME.z - 19, 4.2, 21, 0, y - 1, y + 0.05, y + H + 0.15, true);
     addPost(HOME.x, HOME.z, 2.2, y + H, y + H + 9);
     const lamp = new Lamp(group, H + 6, 900);
     lamp.head.scale.setScalar(2.3);

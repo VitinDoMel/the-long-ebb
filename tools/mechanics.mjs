@@ -506,6 +506,31 @@ export default async ({ page, open, snap }) => {
       hold();
       run(3);
       out.air = { far: +Math.hypot(g.skiff.pos.x - t.pos.x, g.skiff.pos.z - t.pos.z).toFixed(1), deed: g.deed()?.text };
+      // the Mother Lamp's ramp, climbed askew: the railing holds a walker and lets a jump over
+      const mother = w.lighthouses.list.find((l) => l.place.id === 'home');
+      out.ramp = [-0.5, 0.5].map((off) => {
+        t.riding = false;
+        t.place(mother.place.x, mother.place.z - 28.5);
+        t.pos.y = mother.y + 1;
+        run(0.3);
+        g.rig.yaw = Math.PI / 2 + off;
+        hold('KeyW', 'ShiftLeft');
+        run(6, () => t.pos.y < mother.top - 0.2);
+        hold();
+        const up = +(t.pos.y - mother.top).toFixed(1);
+        t.place(mother.place.x, mother.place.z - 18);
+        t.pos.y = mother.y + 7;
+        run(0.5);
+        g.rig.yaw = Math.PI / 2 + Math.sign(off) * 1.57;
+        hold('KeyW');
+        run(1);
+        const held = t.pos.y > mother.y + 4;
+        tap('Space');
+        run(1.6);
+        hold();
+        run(1);
+        return { off, up, held, out: t.pos.y < mother.y + 4 };
+      });
       // along the road between two lamps, steering for the next lights
       for (const [from, to] of [
         ['candle', 'far'],
@@ -543,6 +568,7 @@ export default async ({ page, open, snap }) => {
     for (const o of r.whistle)
       say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
     say('whistled for in the air, it waits for the landing', r.air.deed === 'Board the skiff', JSON.stringify(r.air));
+    for (const o of r.ramp) say('the ramp keeps her on, climbed askew', o.up > -0.5 && o.held && o.out, JSON.stringify(o));
     for (const o of r.lights) say(`the lights sing, ${o.road}`, o.shaken === 2 && o.got >= 2, JSON.stringify(o));
   }
   if (part === 'folk') {

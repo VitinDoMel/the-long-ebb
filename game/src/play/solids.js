@@ -18,9 +18,9 @@ function file(solid, reach) {
 }
 /** An upright post. `top` can be stood on. */
 export const addPost = (x, z, r, base, top) => file({ kind: 'post', x, z, r, base, top }, r + 2);
-/** A turned block, optionally sloping along its own z from `top` (at -d/2) to `top2` (at +d/2). */
-export const addBlock = (x, z, w, d, turn, base, top, top2 = top) =>
-  file({ kind: 'block', x, z, w, d, sin: Math.sin(turn), cos: Math.cos(turn), base, top, top2 }, Math.hypot(w, d) / 2 + 2);
+/** A turned block, optionally sloping along its own z from `top` (at -d/2) to `top2` (at +d/2). With `rail`, whoever walks on it is kept on it. */
+export const addBlock = (x, z, w, d, turn, base, top, top2 = top, rail = false) =>
+  file({ kind: 'block', x, z, w, d, sin: Math.sin(turn), cos: Math.cos(turn), base, top, top2, rail }, Math.hypot(w, d) / 2 + 2);
 /** A stair winding up around a post: starts at angle `a0`, climbs `pitch` per turn up to `top`. */
 export const addStair = (x, z, inner, outer, base, top, pitch, a0) => file({ kind: 'stair', x, z, inner, outer, base, top, pitch, a0 }, outer + 2);
 
@@ -93,7 +93,16 @@ export function pushOut(pos, radius, foot, head, out) {
     const lx = dx * s.cos - dz * s.sin,
       lz = dx * s.sin + dz * s.cos;
     const top = s.top + (s.top2 - s.top) * clamp(lz / s.d + 0.5, 0, 1);
-    if (foot > top - 0.6) continue;
+    if (foot > top - 0.6) {
+      const over = Math.abs(lx) - (s.w / 2 - radius);
+      // the railing: from a stride above the ground up, and a jump clears it
+      if (s.rail && over > 0 && over < radius + 0.3 && Math.abs(lz) < s.d / 2 && top > s.base + 1.7 && foot < top + 0.5) {
+        out.x -= Math.sign(lx) * over * s.cos;
+        out.z += Math.sign(lx) * over * s.sin;
+        hit = true;
+      }
+      continue;
+    }
     const ox = s.w / 2 + radius - Math.abs(lx),
       oz = s.d / 2 + radius - Math.abs(lz);
     if (ox <= 0 || oz <= 0) continue;
