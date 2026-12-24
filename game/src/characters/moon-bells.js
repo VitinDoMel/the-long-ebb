@@ -7,7 +7,7 @@ import { BLOOMS } from '../places.js';
 import { TIDES } from '../config.js';
 import { groundHeight } from '../world/terrain.js';
 import { dress } from '../world/atmosphere.js';
-import { ease, lerp, makeRandom, smoothstep } from '../kit/random.js';
+import { ease, lerp, makeRandom, smoothstep, wrapAngle } from '../kit/random.js';
 
 export const BELLS = 7;
 const SMALL = 20, // young ones, too light to ring
@@ -19,6 +19,7 @@ const SMALL = 20, // young ones, too light to ring
 /** How far the dome has dropped, `d` metres out from its crown. */
 const fall = (d) => 0.62 * WIDE * Math.pow(Math.min(1, d / WIDE), 2.4);
 /** How much higher each bell hangs than the last: almost level on the dry floor, a real climb once there is water. */
+const arch = (t) => smoothstep(0, 0.4, t) * (1 - smoothstep(0.6, 1, t)); // the shape of a ride: up first, then along, then down
 const riseAt = (step) => (step ? 3 + step * 0.5 : 1.2);
 
 /** Where the seven hang at each tide: the first at the water's edge, the rest curling up and out over the sea. */
@@ -132,7 +133,7 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
       };
     });
     this.rung = new Set();
-    this.ferry = null; // the bell that has let go: { i, to, t: how far along 0..1, long: seconds, back }
+    this.ferry = null; // the bell that has let go: { i, to, t: how far along 0..1, long: seconds, high: metres, back }
     this.stray = null; // where a tide found it, if it was still away from the stair
     this.drift = new THREE.Vector3(); // how far it moved this step
     this.step = this.from = 0;
@@ -163,12 +164,25 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
     return null;
   }
   /** Bell `i` lets go of the stair, its young ones after it, and sets out for the gallery of a lamp. */
-  carry(i, { place, top, rim }) {
-    const from = this.list[i].pos,
-      side = Math.atan2(from.z - place.z, from.x - place.x),
-      out = rim + WIDE - 0.7, // its skirt just over the railing, so that walking off it is stepping down on to the gallery
+  carry(i, { place, top, rim, open }) {
+    const from = this.list[i].pos;
+    let side = Math.atan2(from.z - place.z, from.x - place.x);
+    if (open) {
+      // never where the stair comes up through the gallery: there is no floor to step down on to
+      const off = wrapAngle(side - open.middle),
+        clear = open.half + 0.5;
+      if (Math.abs(off) < clear) side = open.middle + (off < 0 ? -clear : clear);
+    }
+    const out = rim + WIDE - 0.7, // its skirt just over the railing, so that walking off it is stepping down on to the gallery
       to = new THREE.Vector3(place.x + Math.cos(side) * out, top + fall(WIDE - 0.7) + 0.5, place.z + Math.sin(side) * out);
-    this.ferry = { i, to, t: 0, long: Math.max(8, from.distanceTo(to) / 24), back: false };
+    // as high as it takes to pass over whatever land lies between
+    let high = 40;
+    for (let t = 0.04; t < 0.94; t += 0.01) {
+      const k = smoothstep(0, 1, t),
+        land = groundHeight(lerp(from.x, to.x, k), lerp(from.z, to.z, k));
+      high = Math.max(high, Math.min(130, (land - lerp(from.y, to.y, k)) / arch(t) + 9));
+    }
+    this.ferry = { i, to, t: 0, long: Math.max(8, from.distanceTo(to) / 24), high, back: false };
   }
   /** The height of the carrying bell's skin at a spot, for feet to stand on; far below everything if it is not there. */
   deck(x, z) {
@@ -203,7 +217,10 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
         reach = b.big ? 0 : b.reach;
       b.pos.set(
         lerp(a.x, z.x, k) + Math.cos(spin) * reach,
-        lerp(a.y, z.y, k) + Math.sin(Math.PI * k) * (away ? 40 : 60) + (b.big ? 0 : b.lift) + Math.sin(time * 0.8 + b.turn) * (b.near ? 0.45 : 0.1),
+        lerp(a.y, z.y, k) +
+          (away ? arch(f.t) * f.high : Math.sin(Math.PI * k) * 60) +
+          (b.big ? 0 : b.lift) +
+          Math.sin(time * 0.8 + b.turn) * (b.near ? 0.45 : 0.1),
         lerp(a.z, z.z, k) + Math.sin(spin) * reach,
       );
       b.since += dt;

@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|leaving|sound node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound node tools/drive.mjs tools/mechanics.mjs`.
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -318,6 +318,110 @@ export default async ({ page, open, snap }) => {
       return { fast: Math.round(fast), high: Math.round(high), off: +b.pos.distanceTo(w.bells.stairs[3][3]).toFixed(1) };
     });
     say('they fly to the new shore with the tide', move.fast < 90 && move.high > 0 && move.off < 1, JSON.stringify(move));
+  }
+  if (part === 'rides') {
+    // the last bell to every lamp at every tide (TIDES=0,1,2 picks some): it must arrive, at a lamp still dark, and leave her free to go
+    for (const tide of (process.env.TIDES ?? '0,1,2,3,4,5,6,7').split(',').map(Number)) {
+      const all = await page.evaluate((tide) => {
+        const g = longEbb.game,
+          w = g.world,
+          t = g.traveller,
+          lamps = w.lighthouses.list.filter((l) => l.place.id !== 'home'),
+          home = w.lighthouses.list.find((l) => l.place.id === 'home'),
+          out = [];
+        const ring = (goal) => {
+          g.fresh();
+          const j = g.journey;
+          lamps
+            .filter((l) => l !== goal)
+            .slice(0, tide)
+            .forEach((l) => (j.places[l.place.id].lit = true));
+          if (tide > 5) lamps.forEach((l) => (j.places[l.place.id].lit = true));
+          j.done = tide === 7;
+          j.boarded = true;
+          w.sea.setStep(tide, true);
+          w.bells.ferry = null;
+          run(0.1);
+          if (tide < 6) g.aim(goal.place);
+          // six rung already, and she comes down on the seventh
+          for (let i = 0; i < 6; i++) w.bells.rung.add(i);
+          const b = w.bells.list[6].pos;
+          t.riding = false;
+          t.place(b.x, b.z);
+          t.pos.y = b.y;
+          t.grounded = t.swimming = false;
+          t.vel.set(0, -2, 0);
+          g.ringBells();
+          return w.bells.ferry;
+        };
+        const nearest = (p) =>
+          w.lighthouses.list.reduce((a, b) => (Math.hypot(a.place.x - p.x, a.place.z - p.z) < Math.hypot(b.place.x - p.x, b.place.z - p.z) ? a : b));
+        for (const goal of tide < 6 ? lamps : [home]) {
+          hold();
+          const f = ring(goal),
+            r = { to: goal.place.name, right: !!f && nearest(f.to) === goal, clear: 99, lost: 0 };
+          out.push(r);
+          if (!f) continue;
+          r.s = Math.round(
+            run(110, (s) => {
+              if (s > 0.1 && f.t < 0.99 && !g.carried) r.lost++;
+              if (f.t > 0.15 && f.t < 0.97) r.clear = Math.min(r.clear, Math.round(t.pos.y - Math.max(w.sea.level, ground(t.pos.x, t.pos.z))));
+              return f.t < 1;
+            }),
+          );
+          run(6, () => {
+            toward(goal.place);
+            hold('KeyW');
+            return Math.hypot(t.pos.x - goal.place.x, t.pos.z - goal.place.z) > goal.rim - 1.6;
+          });
+          hold();
+          run(0.6);
+          r.up = +(t.pos.y - goal.top).toFixed(1);
+          r.deed = g.deed()?.text ?? '';
+          // whatever she has in her pockets, she can leave: over the railing, down, and the skiff comes
+          g.rig.yaw = Math.atan2(t.pos.z - goal.place.z, t.pos.x - goal.place.x);
+          hold('KeyW', 'Space');
+          tap('Space');
+          run(70, () => !((t.grounded && t.pos.y < goal.top - 5) || t.swimming));
+          hold();
+          r.down = t.pos.y < goal.top - 5;
+          run(0.3);
+          tap('KeyR');
+          run(3.5);
+          r.steps = +run(12, () => {
+            toward(g.skiff.pos);
+            hold('KeyW');
+            return g.deed()?.text !== 'Board the skiff';
+          }).toFixed(1);
+          hold();
+          r.boat = g.deed()?.text ?? '';
+          if (r.boat !== 'Board the skiff')
+            r.why = {
+              her: t.pos.toArray().map(Math.round),
+              skiff: g.skiff.pos.toArray().map(Math.round),
+              land: Math.round(ground(t.pos.x, t.pos.z)),
+              grounded: t.grounded,
+              swimming: t.swimming,
+              waiting: !!g.whistled,
+              calling: !!g.calling,
+            };
+        }
+        return out;
+      }, tide);
+      for (const r of all)
+        say(
+          `tide ${tide}, to ${r.to}`,
+          r.right &&
+            !r.lost &&
+            r.clear > 3 &&
+            r.up > -1.5 &&
+            r.up < 0.5 &&
+            (tide === 7 || r.deed.includes(r.to) || r.deed.includes('Mother Lamp')) &&
+            r.down &&
+            r.boat === 'Board the skiff',
+          JSON.stringify(r),
+        );
+    }
   }
   if (part === 'leaving') {
     // what a player does on the way from one lamp to the next: jump the railing with Space held, whistle, run along the lights

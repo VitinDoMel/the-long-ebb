@@ -17,7 +17,7 @@ import { TravellerModel } from '../characters/traveller-model.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
 import { pushOut } from './solids.js';
 import { clock } from '../world/atmosphere.js';
-import { wrapAngle } from '../kit/random.js';
+import { lerp, wrapAngle } from '../kit/random.js';
 
 const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
@@ -34,6 +34,17 @@ function bearing(from, to) {
     z = to.z - from.z,
     m = Math.max(1, Math.round(Math.hypot(x, z) / 100)) * 100;
   return `${m < 1000 ? `${m} metres` : `${m / 1000} km`} to the ${POINTS[(Math.round(Math.atan2(z, x) / (Math.PI / 4)) + 8) % 8]}`;
+}
+/** Is there a step too high to walk up on the straight way from her to (x, z)? */
+function ledge(from, x, z, sea) {
+  const far = Math.ceil(Math.hypot(x - from.x, z - from.z));
+  let last = from.y;
+  for (let k = 1; k <= far; k++) {
+    const y = Math.max(groundHeight(lerp(from.x, x, k / far), lerp(from.z, z, k / far)), sea);
+    if (y - last > 1.1) return true;
+    last = y;
+  }
+  return false;
 }
 /** Lights of the course to touch in a row before one gives up a lumen, and how many lumens they hold between two lamps. */
 const SONG = { run: 24, gives: 2 };
@@ -605,19 +616,29 @@ export class Game {
       course = this.route.heading(t.pos) ?? this.rig.yaw,
       off = wrapAngle(course - wind),
       bow = Math.abs(off) > 2.1 ? wind + Math.sign(off) * 2.1 : course;
-    for (let k = 0; k < 90; k++) {
-      const a = this.rig.yaw + 0.8 + k * 2.4,
-        d = 4.4 + k * 0.5,
-        x = t.pos.x + Math.cos(a) * d,
-        z = t.pos.z + Math.sin(a) * d,
-        y = Math.max(groundHeight(x, z), this.world.sea.level);
-      if (k < 50 && Math.cos(a - this.rig.yaw) < 0.1) continue; // not between her and the eye, if there is any other room
-      groundNormal(x, z, n);
-      if ((n.y > 0.8 || y > groundHeight(x, z) + 0.6) && y < t.pos.y + 6 && !pushOut({ x, z }, 2.2, y, y + 3, out)) {
-        this.calling = { x, z, fx: x - Math.cos(bow) * 55, fz: z - Math.sin(bow) * 55, t: 0, a: bow };
-        return;
+    // [how far off, how much higher, how much lower, how far round behind her]: beside her and in view if there is room;
+    // failing that anywhere she can walk to, then below her, and up on a ledge only when there is nothing else
+    for (const [far, up, down, front] of [
+      [6.2, 2, 2, 0.1],
+      [6.2, 2, 2, -1],
+      [40, 3, 3, -1],
+      [40, 3, 1e3, -1],
+      [40, 1e3, 1e3, -1],
+    ])
+      for (let k = 0; k < 60; k++) {
+        const a = this.rig.yaw + 0.8 + k * 2.4,
+          d = lerp(4.4, far, k / 60),
+          x = t.pos.x + Math.cos(a) * d,
+          z = t.pos.z + Math.sin(a) * d,
+          y = Math.max(groundHeight(x, z), this.world.sea.level);
+        if (Math.cos(a - this.rig.yaw) < front || y - t.pos.y > up || t.pos.y - y > down) continue;
+        if (up < 9 && ledge(t.pos, x, z, this.world.sea.level)) continue;
+        groundNormal(x, z, n);
+        if ((n.y > 0.8 || y > groundHeight(x, z) + 0.6) && !pushOut({ x, z }, 2.2, y, y + 3, out)) {
+          this.calling = { x, z, fx: x - Math.cos(bow) * 55, fz: z - Math.sin(bow) * 55, t: 0, a: bow };
+          return;
+        }
       }
-    }
   }
   /** The skiff on its way to the whistle. */
   comeAbout(dt) {
