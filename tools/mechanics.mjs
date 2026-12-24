@@ -387,6 +387,21 @@ export default async ({ page, open, snap }) => {
           wind: +Math.abs(Math.atan2(Math.sin(s.heading - w.wind.angle), Math.cos(s.heading - w.wind.angle))).toFixed(1),
         });
       }
+      // whistled for in full glide, it comes to where she lands
+      const high = w.lighthouses.list.find((l) => l.place.id === 'far');
+      t.place(high.place.x + high.rim - 1, high.place.z);
+      t.pos.y = high.top + 0.2;
+      run(0.2);
+      g.rig.yaw = 0.9;
+      hold('KeyW', 'Space');
+      tap('Space');
+      run(14);
+      tap('KeyR');
+      hold('KeyW', 'Space');
+      run(60, () => !t.grounded && !t.swimming);
+      hold();
+      run(3);
+      out.air = { far: +Math.hypot(g.skiff.pos.x - t.pos.x, g.skiff.pos.z - t.pos.z).toFixed(1), deed: g.deed()?.text };
       // along the road between two lamps, steering for the next lights
       for (const [from, to] of [
         ['candle', 'far'],
@@ -423,6 +438,7 @@ export default async ({ page, open, snap }) => {
     say('a jump on level ground leaves the cloak shut', !r.flat);
     for (const o of r.whistle)
       say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
+    say('whistled for in the air, it waits for the landing', r.air.deed === 'Board the skiff', JSON.stringify(r.air));
     for (const o of r.lights) say(`the lights sing, ${o.road}`, o.shaken === 2 && o.got >= 2, JSON.stringify(o));
   }
   if (part === 'folk') {

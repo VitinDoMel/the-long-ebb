@@ -29,8 +29,12 @@ const BASK = [
 const n = new THREE.Vector3();
 const POINTS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 /** "600 metres to the south-east" */
-const bearing = (from, to) =>
-  `${Math.max(1, Math.round(Math.hypot(to.x - from.x, to.z - from.z) / 100)) * 100} metres to the ${POINTS[(Math.round(Math.atan2(to.z - from.z, to.x - from.x) / (Math.PI / 4)) + 8) % 8]}`;
+function bearing(from, to) {
+  const x = to.x - from.x,
+    z = to.z - from.z,
+    m = Math.max(1, Math.round(Math.hypot(x, z) / 100)) * 100;
+  return `${m < 1000 ? `${m} metres` : `${m / 1000} km`} to the ${POINTS[(Math.round(Math.atan2(z, x) / (Math.PI / 4)) + 8) % 8]}`;
+}
 /** Lights of the course to touch in a row before one gives up a lumen, and how many lumens they hold between two lamps. */
 const SONG = { run: 24, gives: 2 };
 
@@ -313,6 +317,10 @@ export class Game {
       this.sound.play('page');
     }
     if (i.pressed('KeyR') && !t.riding && !this.calling) this.whistle();
+    if (this.whistled && (t.grounded || t.swimming)) {
+      this.whistled = false;
+      if (!t.riding) this.findBerth();
+    }
     this.steps.update(dt, j, t, s, this.target, w.wind);
     w.wind.settle(dt, j.lit > 0);
     const deed = this.deed();
@@ -581,13 +589,18 @@ export class Game {
       );
     };
   }
-  /** Call the skiff: it runs in from behind and stops within reach at her side, its bow already on the course and never dead into the wind. */
+  /** Call the skiff. Whistled for in the air, it waits to see where she lands. */
   whistle() {
     const t = this.traveller,
       s = this.skiff;
     if (Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z) < 9 && Math.abs(s.pos.y - t.pos.y) < 6) return;
     this.sound.play('whistle');
-    const out = { x: 0, z: 0 },
+    this.whistled = true;
+  }
+  /** It runs in from behind and stops within reach at her side, its bow already on the course and never dead into the wind. */
+  findBerth() {
+    const t = this.traveller,
+      out = { x: 0, z: 0 },
       wind = this.world.wind.angle,
       course = this.route.heading(t.pos) ?? this.rig.yaw,
       off = wrapAngle(course - wind),
