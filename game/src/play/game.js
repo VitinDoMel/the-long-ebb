@@ -132,7 +132,7 @@ export class Game {
       sailed: s.sailed,
     };
   }
-  /** Keepsakes that change how things handle: a better sail, higher wheels, a wider cloak, a longer glass. */
+  /** Keepsakes that change how things handle: a better sail, higher wheels, a longer glide, a longer glass. */
   useGifts() {
     const g = this.journey.gifts;
     this.skiff.sailPower = g.has('sail') ? 1.18 : 1;
@@ -633,7 +633,7 @@ export class Game {
     if (rung < BELLS) {
       this.hud.hint(
         rung === 1
-          ? 'Steer for the next bell before you come down. Space opens the cloak.'
+          ? 'Steer for the next bell before you come down. Space opens the wing.'
           : `${rung} of ${BELLS} bells, and not one foot on the ground.`,
         4,
       );

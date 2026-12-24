@@ -1,4 +1,4 @@
-// Moving on foot: running with weight, jumping, sliding off cliffs, swimming, and gliding on an open cloak.
+// Moving on foot: running with weight, jumping, sliding off cliffs, swimming, and gliding under the sail from her pack.
 import * as THREE from 'three';
 import { WALK } from '../config.js';
 import { floorAt, pushOut } from './solids.js';
@@ -86,6 +86,7 @@ export class Traveller {
     const depth = water - p.y;
     this.swimming = depth > 1.15;
     const top = this.swimming ? WALK.swim * (wish.run ? 1.6 : 1) : wish.run ? WALK.run : WALK.walk;
+    this.lifted = this.gliding && lift ? lift.power : 0;
     if (this.gliding) {
       const g = wind.gust(p.x, p.z) * 5.5,
         s = WALK.glideSpeed,
@@ -129,13 +130,13 @@ export class Traveller {
       } else if (!this.gliding) {
         this.gliding = true;
         v.y = Math.max(v.y, -1);
-        this.events.push('cloak');
+        this.events.push('wing');
       }
     }
-    // Space held through a real fall opens the cloak too, once there is height enough to use it
+    // Space held through a real fall opens the wing too, once there is height enough to use it
     if (wish.hold && !this.gliding && !this.grounded && !this.swimming && v.y < -3 && p.y - this.footing(p.x, p.z) > 2.5) {
       this.gliding = true;
-      this.events.push('cloak');
+      this.events.push('wing');
     }
     if (this.gliding && !wish.hold) this.gliding = false;
 
@@ -219,10 +220,13 @@ export class Traveller {
       rise: this.vel.y,
       lean: this.lean,
       landed: this.landed,
+      lift: this.lifted,
+      low: this.gliding ? clamp(1 - (this.pos.y - this.footing(this.pos.x, this.pos.z)) / 3.5, 0, 1) : 0,
       aiming,
       time,
       windX: wind.dir.x * g - this.vel.x * 0.07,
       windZ: wind.dir.y * g - this.vel.z * 0.07,
     });
+    if (m.wing.locked) this.events.push('snap');
   }
 }

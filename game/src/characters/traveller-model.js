@@ -1,9 +1,9 @@
 // Oona, the lamp apprentice: teal oilskin, mustard sou'wester, a long red scarf that shows the wind. Posed by hand each frame.
 import * as THREE from 'three';
 import { Forge } from '../kit/forge.js';
-import { clothMaterial } from '../world/atmosphere.js';
 import { Scarf } from './scarf.js';
-import { ease } from '../kit/random.js';
+import { Wing, HANG } from './wing.js';
+import { clamp, ease } from '../kit/random.js';
 
 const COAT = '#1f7f86',
   COAT2 = '#176169',
@@ -15,7 +15,21 @@ const COAT = '#1f7f86',
   RED = '#e0432f';
 
 const knot = new THREE.Vector3(),
-  back = new THREE.Vector3();
+  back = new THREE.Vector3(),
+  hung = new THREE.Vector3(),
+  reach = new THREE.Vector3(),
+  elbow = new THREE.Vector3(),
+  spare = new THREE.Quaternion(),
+  DOWN = new THREE.Vector3(0, -1, 0);
+const UPPER = 0.29, // shoulder to elbow, elbow to the middle of the fist
+  FORE = 0.3;
+/** Where the four straps are sewn on: the pack's shoulders, then the belt. */
+const SEAMS = [
+  [-0.17, 0.52, 0.36],
+  [0.17, 0.52, 0.36],
+  [-0.24, 0.02, 0.2],
+  [0.24, 0.02, 0.2],
+].map((v) => new THREE.Vector3(...v));
 const part = (seed, work) => {
   const f = new Forge(seed);
   f.shade = 0.035;
@@ -37,14 +51,31 @@ export class TravellerModel {
         f.tube('#d9a441', 0, 0.06, 0, 0.31, 0.3, 0.07, 9).box('#d9a441', 0, 0.1, -0.3, 0.1, 0.1, 0.04);
         for (let k = 0; k < 3; k++) f.ball('#f3e4c4', 0.07, 0.42 - k * 0.12, -0.25 - k * 0.016, 0.022, 0.022, 0.015, 0);
         // the pack: rolled sail, brass kettle, coil of rope
-        f.box(PACK, 0, 0.3, 0.33, 0.42, 0.5, 0.24)
-          .box('#5f4238', 0, 0.44, 0.33, 0.44, 0.1, 0.26)
-          .at(-0.32, 0.62, 0.33, 0, 0, -Math.PI / 2, () =>
-            f.tube('#33507a', 0, 0, 0, 0.1, 0.1, 0.64, 8).tube(HAT, 0, 0.1, 0, 0.106, 0.106, 0.05, 8).tube(HAT, 0, 0.48, 0, 0.106, 0.106, 0.05, 8),
+        f.box(PACK, 0, 0.3, 0.33, 0.42, 0.5, 0.24).box('#5f4238', 0, 0.44, 0.33, 0.44, 0.1, 0.26);
+        // its straps, over the shoulders and round the belt
+        for (const s of [-1, 1])
+          f.limb(
+            '#5f4238',
+            [
+              [s * 0.17, 0.5, 0.24],
+              [s * 0.17, 0.6, 0.02],
+              [s * 0.17, 0.46, -0.21],
+              [s * 0.2, 0.1, -0.26],
+            ],
+            [0.03, 0.032, 0.03, 0.026],
+            5,
           );
         f.ring('#b98f62', 0.24, 0.22, 0.34, 0.12, 0.035, 0, Math.PI / 2, 0, Math.PI * 2, 10).ball('#d9a441', -0.27, 0.16, 0.34, 0.1, 0.09, 0.1, 1);
       }),
     );
+    // the sail in its sleeve, on top of the pack
+    this.roll = part(8, (f) =>
+      f.at(-0.32, 0, 0, 0, 0, -Math.PI / 2, () =>
+        f.tube('#33507a', 0, 0, 0, 0.1, 0.1, 0.64, 8).tube(HAT, 0, 0.1, 0, 0.106, 0.106, 0.05, 8).tube(HAT, 0, 0.48, 0, 0.106, 0.106, 0.05, 8),
+      ),
+    );
+    this.roll.position.set(0, 0.62, 0.33);
+    this.torso.add(this.roll);
     // the head is drawn large, so she reads from far off
     this.neck = new THREE.Group();
     this.neck.position.y = 0.66;
@@ -114,26 +145,9 @@ export class TravellerModel {
     this.glass.position.set(0.05, 0.17, -0.17);
     this.glass.visible = false;
     this.neck.add(this.glass);
-    // the cloak-wing, only out while gliding
-    this.wing = part(7, (f) =>
-      f.on('double', () => {
-        const rib = (k, t) => {
-          const a = k / 4,
-            reach = 2.35 - t * 0.5 * Math.abs(a);
-          return [
-            a * reach,
-            0.62 - a * a * 0.62 - t * t * 0.3 + Math.cos(k * Math.PI) * 0.03,
-            a * a * 0.45 - 0.2 + t * (1.5 - Math.abs(a) * 0.35) + (t === 1 && k % 2 ? 0.16 : 0),
-          ];
-        };
-        for (let i = -4; i < 4; i++)
-          for (const t of [0, 1 / 3, 2 / 3])
-            f.quad(t > 0.6 ? '#f0b23a' : i % 2 ? '#fff0d0' : RED, rib(i, t), rib(i + 1, t), rib(i + 1, t + 1 / 3), rib(i, t + 1 / 3));
-      }),
-    );
-    this.wing.children[0].material = clothMaterial;
-    this.wing.position.set(0, 0.72, 0.1);
-    this.torso.add(this.wing);
+    this.wing = new Wing(this.root);
+    // how she hangs: angles about the ring under the keel, their speeds, and the legs' own, later still
+    this.sway = { roll: 0, pitch: 0, dRoll: 0, dPitch: 0, legs: 0, dLegs: 0, hold: 0, heading: 0 };
     scene.add(this.root);
     this.wool = new Scarf(scene);
     this.scarf = this.wool.mesh;
@@ -141,7 +155,7 @@ export class TravellerModel {
     this.phase = 0;
     this.stretch = 0;
   }
-  /** state: { speed, grounded, gliding, swimming, riding, rise, lean, aiming, windX, windZ } */
+  /** state: { speed, grounded, gliding, swimming, riding, rise, lean, lift, low, aiming, windX, windZ } */
   pose(dt, s) {
     this.phase += dt * (s.riding ? 0 : 2.6 + s.speed * 1.02);
     const t = this.phase,
@@ -152,7 +166,6 @@ export class TravellerModel {
       };
     const swing = Math.sin(t) * (0.45 + run * 0.6) * move,
       lift = (x) => Math.max(0, x);
-    this.wing.visible = Boolean(s.gliding);
     this.glass.visible = Boolean(s.aiming);
     let bob = move * Math.abs(Math.cos(t)) * (0.03 + run * 0.05);
     if (s.riding) {
@@ -170,20 +183,15 @@ export class TravellerModel {
       e(this.torso, 'z', -(s.lean ?? 0) * 0.9);
       bob = -0.1;
     } else if (s.gliding) {
-      e(this.legL.a, 'x', -0.5 + Math.sin(s.time * 3) * 0.1);
-      e(this.legR.a, 'x', -0.7);
-      e(this.legL.b, 'x', -0.4);
-      e(this.legR.b, 'x', -0.3);
-      for (const [a, k] of [
-        [this.armL, -1],
-        [this.armR, 1],
-      ]) {
-        e(a.a, 'x', 0.3);
-        e(a.a, 'z', k * 2.0);
-        e(a.b, 'x', 0.1);
-      }
-      e(this.torso, 'x', -0.75);
-      e(this.torso, 'z', -(s.lean ?? 0));
+      // lying in the straps; close to the ground the legs come down to meet it
+      const low = s.low ?? 0,
+        paddle = Math.sin(s.time * 2.1) * 0.07;
+      e(this.legL.a, 'x', -0.95 + low * 1.35 + paddle, 7);
+      e(this.legR.a, 'x', -1.08 + low * 1.0 - paddle, 7);
+      e(this.legL.b, 'x', -0.3 - low * 0.35, 7);
+      e(this.legR.b, 'x', -0.18 - low * 0.25, 7);
+      e(this.torso, 'x', -1.02 + low * 0.55, 6);
+      e(this.torso, 'z', 0);
     } else if (s.swimming) {
       e(this.torso, 'x', -0.9);
       const k = Math.sin(s.time * 4);
@@ -228,10 +236,61 @@ export class TravellerModel {
       e(this.torso, 'z', -(s.lean ?? 0));
     }
     this.torso.rotation.y = Math.sin(t) * 0.12 * move;
-    this.hips.position.y = ease(this.hips.position.y, 0.86 + bob - (s.landed ?? 0) * 0.25, 20, dt);
+    this.stand = ease(this.stand ?? 0.86, 0.86 + bob - (s.landed ?? 0) * 0.25, 20, dt);
+    this.hang(dt, s);
     this.neck.rotation.x = -this.torso.rotation.x * 0.7 + Math.sin(s.time * 0.9) * 0.02;
     this.lantern.rotation.x = Math.sin(t * 2) * 0.2 * move - this.torso.rotation.x;
+    this.root.updateMatrixWorld(true);
+    this.wing.update(dt, s, (k, out) => this.root.worldToLocal(this.torso.localToWorld(out.copy(SEAMS[k]))));
+    this.roll.scale.set(1, 1 - this.wing.open * 0.55, 1 - this.wing.open * 0.55);
+    this.hold(dt, s);
     this.neck.localToWorld(knot.set(0.06, -0.05, 0.19));
     this.wool.update(dt, knot, back.set(0, 0, 1).transformDirection(this.root.matrixWorld), s.time, s.windX, s.windZ);
+  }
+  /** Her body on the straps: a pendulum under the sail, thrown outward in a turn and swinging on when it ends. */
+  hang(dt, s) {
+    const w = this.sway,
+      on = Boolean(s.gliding);
+    w.hold = ease(w.hold, on ? 1 : 0, on ? 9 : 16, dt);
+    const roll = on ? -(s.lean ?? 0) * 0.8 : 0,
+      pitch = on ? clamp((s.speed - 9) * 0.022, -0.2, 0.16) - clamp(s.rise * 0.02, -0.12, 0.2) : 0;
+    // about one swing a second, dying away over three
+    w.dRoll += ((roll - w.roll) * 34 - w.dRoll * 3) * dt;
+    w.dPitch += ((pitch - w.pitch) * 34 - w.dPitch * 3) * dt;
+    w.roll = clamp(w.roll + w.dRoll * dt, -0.75, 0.75);
+    w.pitch = clamp(w.pitch + w.dPitch * dt, -0.4, 0.4);
+    w.dLegs += ((w.roll - w.legs) * 22 - w.dLegs * 2.6) * dt;
+    w.legs += w.dLegs * dt;
+    const k = w.hold;
+    this.hips.rotation.set(w.pitch * k, 0, w.roll * k);
+    hung.set(0, this.stand, 0).sub(HANG).applyEuler(this.hips.rotation).add(HANG);
+    this.hips.position.set(hung.x * k, this.stand + (hung.y - this.stand) * k, hung.z * k);
+    const trail = clamp((w.legs - w.roll) * 1.3, -0.5, 0.5) * k;
+    for (const leg of [this.legL, this.legR]) leg.a.rotation.z = trail;
+  }
+  /** Both fists on the bar, however she swings: shoulder and elbow are solved for it. */
+  hold(dt, s) {
+    const k = clamp((this.wing.open - 0.3) / 0.4, 0, 1) * (s.gliding ? 1 : 0);
+    this.fists = k;
+    if (!k) return;
+    [this.armL, this.armR].forEach((arm, i) => {
+      const side = i ? 1 : -1;
+      this.torso.worldToLocal(this.root.localToWorld(this.wing.grip(i, reach))).sub(arm.a.position);
+      const far = clamp(reach.length(), 0.12, UPPER + FORE - 0.004);
+      reach.setLength(far);
+      // the elbow points out and back
+      const bend = Math.acos(clamp((UPPER * UPPER + far * far - FORE * FORE) / (2 * UPPER * far), -1, 1));
+      elbow
+        .set(side, 0.1, 0.35)
+        .addScaledVector(reach, -elbow.dot(reach) / (far * far))
+        .normalize();
+      elbow.multiplyScalar(Math.sin(bend) * UPPER).addScaledVector(reach, (Math.cos(bend) * UPPER) / far);
+      reach.sub(elbow).normalize();
+      spare.setFromUnitVectors(DOWN, elbow.normalize());
+      arm.a.quaternion.slerp(spare, k);
+      reach.applyQuaternion(spare.invert());
+      spare.setFromUnitVectors(DOWN, reach);
+      arm.b.quaternion.slerp(spare, k);
+    });
   }
 }

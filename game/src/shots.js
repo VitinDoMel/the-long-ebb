@@ -96,7 +96,7 @@ const onFoot = (game, { x, y, z, heading, yaw, pitch, zoom = 1, aim, run = false
   };
 };
 
-/** In the air with the cloak open, `up` metres over the ground, leaning the way `heading` says. */
+/** In the air with the wing open, `up` metres over the ground, leaning the way `heading` says. */
 const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps = 80 }) => {
   const plan = onFoot(game, { x, z, heading, yaw, pitch, zoom, aim, steps }),
     t = game.traveller,
@@ -177,7 +177,7 @@ const SCENES = {
       steps: 90,
     });
   },
-  /** Five lamps lit, just after sundown: cloak open over the moon bells' stair, three of the seven already rung. */
+  /** Five lamps lit, just after sundown: wing open over the moon bells' stair, three of the seven already rung. */
   glide(game) {
     setHour(20.2);
     veteran(game, ['penny', 'stilt', 'tooth', 'candle', 'marrow'], ALL);
@@ -190,10 +190,10 @@ const SCENES = {
       x: stair[0].x - 6,
       z: stair[0].z + 9,
       up: 0,
-      heading: 5.9,
+      heading: 6.1,
       yaw: 6.12,
-      pitch: 0.06,
-      zoom: 0.95,
+      pitch: -0.08,
+      zoom: 0.65,
       aim: 'far',
       steps: 50,
     });
@@ -202,6 +202,7 @@ const SCENES = {
       ...plan,
       each() {
         plan.each();
+        game.traveller.lean = 0.55; // banked into the turn, the wing shows its cloth
         for (const i of [0, 1, 2]) rung.add(i);
       },
     };

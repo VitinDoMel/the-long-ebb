@@ -182,7 +182,11 @@ export class Sound {
     else if (name === 'step') this.puff(900 + Math.random() * 500, 0.07, 0.16, 0.8);
     else if (name === 'jump') this.puff(500, 0.16, 0.2);
     else if (name === 'land') this.puff(190, 0.22, 0.6);
-    else if (name === 'cloak') {
+    else if (name === 'wing') this.puff(1300, 0.4, 0.22);
+    else if (name === 'snap') {
+      this.puff(2300, 0.08, 0.34, 0.6);
+      this.puff(210, 0.2, 0.42);
+    } else if (name === 'cloak') {
       this.puff(1300, 0.35, 0.3);
       this.puff(320, 0.3, 0.4);
     } else if (name === 'hop') this.tone(130, { type: 'triangle', len: 0.22, vol: 0.2, slide: 120, hall: 0.2 });

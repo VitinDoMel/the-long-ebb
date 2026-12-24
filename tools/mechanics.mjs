@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=rays|ram|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=rays|glider|ram|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -533,6 +533,78 @@ export default async ({ page, open, snap }) => {
       if (k.firm) say(`${name} stops her and the skiff`, k.foot > 2 && k.hull > 2 && !k.footIn && !k.hullIn && k.felt > 0, JSON.stringify(k));
       else say(`${name} gives way`, k.foot + k.hull > 0 && !k.slow, JSON.stringify(k));
   }
+  if (part === 'glider') {
+    // she hangs from the wing by her straps and flies it by the bar; it opens, and folds, in time
+    const r = await page.evaluate(() => {
+      const L = longEbb,
+        g = L.game,
+        t = g.traveller,
+        m = t.model,
+        w = m.wing,
+        V = m.root.position.constructor,
+        a = new V(),
+        b = new V(),
+        out = { hand: 0, strap: 0, late: 0, swing: 0, fill: [9, 0], opening: [], snaps: 0, folding: 0, left: null };
+      g.skiff.place(900, 900, 0);
+      const fly = (seconds, keys, each) =>
+        run(seconds, () => {
+          hold('Space', ...keys);
+          each?.();
+        });
+      t.place(-60, 700);
+      t.pos.y += 60;
+      t.vel.set(0, -4, 0);
+      t.grounded = false;
+      g.rig.yaw = 0;
+      const play = g.sound.play.bind(g.sound);
+      g.sound.play = (name) => (name === 'snap' && out.snaps++, play(name));
+      fly(0.7, [], () => out.opening.push(w.open));
+      const look = () => {
+        t.pos.y = Math.max(t.pos.y, ground(t.pos.x, t.pos.z) + 40);
+        m.root.updateMatrixWorld(true);
+        [m.armL, m.armR].forEach((arm, i) => {
+          arm.b.localToWorld(a.set(0, -0.3, 0));
+          m.root.localToWorld(w.grip(i, b));
+          out.hand = Math.max(out.hand, a.distanceTo(b));
+        });
+        for (const s of w.straps) out.strap = Math.max(out.strap, s.scale.y);
+        out.late = Math.max(out.late, Math.abs(w.bank - m.sway.roll));
+        out.fill = [Math.min(out.fill[0], w.fill), Math.max(out.fill[1], w.fill)];
+      };
+      fly(0.4, ['KeyW'], look);
+      for (const keys of [['KeyA'], ['KeyD'], ['KeyW', 'KeyA'], ['KeyD'], ['KeyS'], ['KeyW']]) fly(1.5, keys, look);
+      // the turn is over: she still swings
+      fly(1, ['KeyD']);
+      let was = m.sway.roll,
+        dir = 0;
+      fly(3, ['KeyW'], () => {
+        const d = Math.sign(m.sway.roll - was);
+        if (d && d !== dir) out.swing++;
+        dir = d || dir;
+        was = m.sway.roll;
+      });
+      hold();
+      run(0.6, () => {
+        if (w.frame.visible) out.folding++;
+      });
+      t.place(-60, 700);
+      run(1.2);
+      m.root.updateMatrixWorld(true);
+      out.left = { wing: w.frame.visible, straps: w.straps.some((s) => s.visible), tilt: Math.abs(m.hips.rotation.x) + Math.abs(m.hips.rotation.z) };
+      return out;
+    });
+    const steps = r.opening.filter((v) => v > 0 && v < 1).length;
+    say('the wing takes its time to open, and cracks once', steps > 15 && steps < 40 && r.snaps === 1, `${steps} frames, ${r.snaps} snap`);
+    say('both hands stay on the bar', r.hand < 0.02, `off by ${r.hand.toFixed(3)} m at worst`);
+    say('she hangs from four straps', r.strap > 0.3 && r.strap < 1.3, `longest ${r.strap.toFixed(2)} m`);
+    say('her body follows the wing late, and swings on', r.late > 0.1 && r.swing >= 3, `${r.late.toFixed(2)} rad behind, ${r.swing} swings`);
+    say('the cloth breathes', r.fill[1] - r.fill[0] > 0.05 && r.fill[0] > 0.4, r.fill.map((v) => v.toFixed(2)).join('..'));
+    say(
+      'it folds away in motion and leaves her upright',
+      r.folding > 8 && !r.left.wing && !r.left.straps && r.left.tilt < 0.01,
+      `${r.folding} frames ${JSON.stringify(r.left)}`,
+    );
+  }
   if (part === 'rays') {
     // the flying things fly each for itself: both ways round, at their own paces, clear of the ground, the walls and her
     const r = await page.evaluate(async () => {
@@ -737,7 +809,7 @@ export default async ({ page, open, snap }) => {
       return out;
     });
     for (const o of r.glide) say(`Space held off ${o.from}`, o.opened && o.fastest > -13, JSON.stringify(o));
-    say('a jump on level ground leaves the cloak shut', !r.flat);
+    say('a jump on level ground leaves the wing shut', !r.flat);
     for (const o of r.whistle)
       say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
     say('whistled for in the air, it waits for the landing', r.air.deed === 'Board the skiff', JSON.stringify(r.air));
@@ -1900,6 +1972,8 @@ export default async ({ page, open, snap }) => {
         'jump',
         'land',
         'cloak',
+        'wing',
+        'snap',
         'hop',
         'bump',
         'splash',

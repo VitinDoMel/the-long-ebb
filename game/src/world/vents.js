@@ -1,4 +1,4 @@
-// Breathing vents: columns of warm air and spun sand. Open the cloak inside one and it lifts you above the whole map.
+// Breathing vents: columns of warm air and spun sand. Open the wing inside one and it lifts you above the whole map.
 import * as THREE from 'three';
 import { VENTS } from '../places.js';
 import { groundHeight } from './terrain.js';
@@ -42,7 +42,7 @@ export class Vents {
       scene.add(m);
     }
   }
-  /** For an open cloak at a point: how hard the air lifts (0..1) and the way back to the middle of the column. */
+  /** For an open wing at a point: how hard the air lifts (0..1) and the way back to the middle of the column. */
   lift(p) {
     for (const v of this.list) {
       const d = Math.hypot(p.x - v.x, p.z - v.z),

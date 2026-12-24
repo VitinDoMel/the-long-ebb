@@ -1,4 +1,4 @@
-// The wind: it backs and veers, gusts in lanes you can see coming, and drives sails, cloaks, weed and dust alike.
+// The wind: it backs and veers, gusts in lanes you can see coming, and drives sails, wings, weed and dust alike.
 import * as THREE from 'three';
 import { groundHeight } from './terrain.js';
 import { noise, wrapAngle } from '../kit/random.js';

@@ -82,7 +82,7 @@ export const WONDERS = [
     spot: [2, 3],
     keep: 'Pressed Kelp Leaf',
     gift: 'cloak',
-    tale: 'A forest that forgot how to float, so it turned to stone standing up. The leaf is light as breath: your cloak now glides further.',
+    tale: 'A forest that forgot how to float, so it turned to stone standing up. The leaf is light as breath: sewn into your wing, it glides further.',
   },
   {
     id: 'hourglass',
@@ -213,7 +213,7 @@ export const BLOOMS = [
   { x: -160, z: 240, turn: 4 },
 ];
 
-/** Warm vents in the floor: a cloak held open over one goes up, not down. */
+/** Warm vents in the floor: a wing held open over one goes up, not down. */
 export const VENTS = [
   [-430, 330],
   [250, 210],
