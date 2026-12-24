@@ -10,6 +10,8 @@ const nudge = { x: 0, z: 0 },
   normal = new THREE.Vector3(),
   CHEST = [WALK.stepUp + WALK.radius, WALK.height - WALK.radius]; // where walls are felt: whatever is lower gets stepped on
 
+const probe = new THREE.Vector3();
+
 export class Traveller {
   /** model: the figure that acts out what happens here. */
   constructor(model) {
@@ -59,6 +61,14 @@ export class Traveller {
     this.heading = heading;
     this.grounded = true;
     this.gliding = false;
+  }
+  /** Could she walk `far` metres from `from` without meeting a wall? */
+  clear(from, angle, far) {
+    for (let d = 0.3; d <= far + 0.01; d += 0.3) {
+      probe.set(from.x + Math.cos(angle) * d, from.y + 0.3, from.z + Math.sin(angle) * d);
+      if (pushOut(probe, WALK.radius, probe.y, probe.y + WALK.height, nudge) || pushShapes(probe, WALK.radius, CHEST, nudge)) return false;
+    }
+    return true;
   }
   /** Thrown into the air by something underfoot; the cloak may open straight away. */
   toss(speed) {

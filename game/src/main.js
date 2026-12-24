@@ -70,7 +70,7 @@ function setChart(open) {
 }
 function drawChart() {
   game.chart.draw($('#sheet'), chartView(game));
-  hud.marks(game.journey, game.traveller.pos, game.target, (p) => {
+  hud.marks(game, (p) => {
     game.aim(p);
     sound.play('page');
     drawChart();

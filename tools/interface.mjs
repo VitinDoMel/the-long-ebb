@@ -32,12 +32,20 @@ export default async ({ page, open, snap }) => {
   const box = await page.locator('#sheet').boundingBox(),
     at = (x, z) => [box.x + 8 + ((x + 1200) / 2400) * (box.width - 16), box.y + 8 + ((z + 1200) / 2400) * (box.height - 16)];
   await page.mouse.click(...at(520, 520));
-  say('a click on a lamp plots a course to it', (await read(() => longEbb.game.target.id)) === 'marrow');
+  say('a click where a lamp has not been found gives nothing away', (await read(() => longEbb.game.target.id)) === 'mark');
+  // found now: the chart is closed and opened again to draw it
+  await page.keyboard.press('m');
+  await page.waitForTimeout(200);
+  await read(() => ['marrow', 'stilt'].forEach((id) => (longEbb.game.journey.places[id].known = true)));
+  await page.keyboard.press('m');
+  await page.waitForTimeout(200);
+  await page.mouse.click(...at(520, 520));
+  say('a click on a lamp marks it', (await read(() => longEbb.game.target.id)) === 'marrow');
   await page.mouse.click(...at(-100, 300));
   const t = await read(() => longEbb.game.target);
   say('a click on open ground drops a flag there', t.id === 'mark' && Math.hypot(t.x + 100, t.z - 300) < 12, `${t.x.toFixed(0)},${t.z.toFixed(0)}`);
   await page.click('#marks button:nth-child(4)');
-  say('the list plots too', (await read(() => longEbb.game.target.id)) === 'stilt');
+  say('the list marks too', (await read(() => longEbb.game.target.id)) === 'stilt');
   await snap('ui-chart');
   await page.keyboard.press('m');
   await page.waitForTimeout(200);
@@ -70,6 +78,19 @@ export default async ({ page, open, snap }) => {
     s.l === 7 && s.lit === 1 && Math.abs(s.sea + 55) < 0.1 && Math.hypot(s.p[0] - spot[0], s.p[2] - spot[2]) < 4,
     JSON.stringify(s),
   );
+  // the pause page offers the lights, and takes them back
+  const guided = async () => {
+    // the mouse is never really held in a test: say that it was let go
+    await read(() => document.dispatchEvent(new Event('pointerlockchange')));
+    await page.waitForTimeout(200);
+    if (!(await page.isVisible('#pause'))) return null;
+    await page.click('#guide');
+    await page.waitForTimeout(200);
+    return read(() => [longEbb.game.journey.guided, longEbb.game.route.points.length > 5, document.querySelector('#pause').hidden]);
+  };
+  const on = await guided(),
+    off = await guided();
+  say('the pause page turns the guiding lights on and off', String(on) === 'true,true,true' && String(off) === 'false,false,true', JSON.stringify([on, off]));
   await page.keyboard.press('n');
   say('N mutes', await read(() => document.querySelector('#pause').hidden));
 };

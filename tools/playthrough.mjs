@@ -196,6 +196,7 @@ export default async ({ page, open, snap }) => {
         mid = l.R + 1.2,
         start = l.stairAngle + 0.05,
         at = (a, rad) => [p.x + Math.cos(a) * rad, p.z + Math.sin(a) * rad];
+      const climb = () => {
       // walk round the outside to the foot of the stair, then follow it up
       let a = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
       const out = l.R + 5;
@@ -205,13 +206,15 @@ export default async ({ page, open, snap }) => {
       }
       walk(...at(start - 0.12, out), 0.6, 6);
       walk(...at(start, mid), 0.5, 6, false);
-      let climb = 0,
+      let steps = 0,
         ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
-      const t0 = g.journey.time;
-      while (t.pos.y < l.top - 0.25 && climb++ < 260) {
+      while (t.pos.y < l.top - 0.25 && steps++ < 260) {
         ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x) + 0.3;
         walk(...at(ang, mid), 0.55, 1.2);
       }
+      };
+      const t0 = g.journey.time;
+      climb();
       note(
         `climbed to ${t.pos.y.toFixed(1)} of ${l.top.toFixed(1)} in ${(g.journey.time - t0).toFixed(0)} s at ${(t.pos.x - p.x).toFixed(1)},${(t.pos.z - p.z).toFixed(1)}: ${g.deed()?.text}`,
       );
@@ -220,6 +223,8 @@ export default async ({ page, open, snap }) => {
       const s0 = g.journey.time,
         o = {};
       for (let k = 0; k < 3 && !g.journey.places[id].lit; k++) {
+        // whoever flew off the gallery and missed has the stair to climb again
+        if (id !== 'far' && t.pos.y < l.top - 2) climb();
         window.solve[id](g.world.works.get(id), o);
         hold();
         run(1.5, () => !g.journey.places[id].lit);

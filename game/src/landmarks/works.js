@@ -343,10 +343,11 @@ class Wicks extends Work {
     super(l);
     this.nudge = 'Three paper lanterns on one string, going down and away. Nobody could reach them on foot.';
     this.caught = 0;
+    // it falls as a glide falls: a run off the gallery with nothing wasted passes through all three
     const path = [
-      [0, 27, -4.5],
-      [0.13, 48, -10],
-      [0.3, 70, -16],
+      [0, 27, -2.6],
+      [0.13, 48, -5.8],
+      [0.3, 70, -9.2],
     ];
     this.lanterns = path.map(([turn, r, up], i) => {
       const at = this.local(turn, r, up),
@@ -397,14 +398,13 @@ class Wicks extends Work {
         sound.play('sight');
         trails.burst(w.at.x, w.at.y, w.at.z, 12, 4, 0.7, 1);
       }
-    const down = traveller.grounded || traveller.swimming || traveller.riding;
-    if (this.caught && this.caught < 3 && down) {
+    if (this.caught && this.caught < 3 && (traveller.grounded || traveller.swimming || traveller.riding)) {
       for (const w of this.lanterns) w.lit = w.flame.visible = false;
       this.caught = 0;
       sound.play('land');
     }
     this.done = this.caught / 3;
-    return this.caught === 3 && down;
+    return this.caught === 3;
   }
 }
 

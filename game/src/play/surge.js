@@ -8,7 +8,8 @@ const HEIGHT = [0, 14, 14, 14, 14, 13, 7], // metres above the tide, by lamps li
   WARN = 17,
   RISE = 7,
   STAY = 6,
-  FALL = 10;
+  FALL = 10,
+  ADRIFT = 100; // after so long it has run aground somewhere, and answers the whistle again
 
 export class Surge {
   constructor() {
@@ -39,6 +40,7 @@ export class Surge {
   update(dt, game) {
     const { sea } = game.world,
       j = game.journey;
+    if (game.skiff.adrift && (this.loose -= dt) <= 0) game.skiff.adrift = false;
     if (this.clock < 0) {
       sea.swell = 0;
       if (j.lit && !j.done && !sea.rising && (this.wait -= dt) <= 0) this.begin(game);
@@ -83,7 +85,8 @@ export class Surge {
     if (!this.swept) {
       this.swept = true;
       s.adrift = true;
-      game.hud.banner('The skiff is adrift', 'It has slipped its mooring', 'It will not hear the whistle. Look for its sail.', 4.5);
+      this.loose = ADRIFT;
+      game.hud.banner('The skiff is adrift', 'It has slipped its mooring', 'It will not hear the whistle for a while. Look for its sail.', 4.5);
     }
     // it runs before the wind, well away but never off the chart
     s.vel.x += w.wind.dir.x * 26 * dt;

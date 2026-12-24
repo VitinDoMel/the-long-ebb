@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -385,8 +385,18 @@ export default async ({ page, open, snap }) => {
           r.deed = g.deed()?.text ?? '';
           // whatever she has in her pockets, she can leave: over the railing, down, and the skiff comes
           g.rig.yaw = Math.atan2(t.pos.z - goal.place.z, t.pos.x - goal.place.x);
-          hold('KeyW', 'Space');
-          tap('Space');
+          // a bell or a mirror may stand in the way: then a step to the side first
+          const out0 = g.rig.yaw;
+          for (const aside of [0, 1.2, -1.2, 0]) {
+            hold('KeyW');
+            g.rig.yaw = out0 + aside;
+            if (aside) run(0.5);
+            g.rig.yaw = Math.atan2(t.pos.z - goal.place.z, t.pos.x - goal.place.x);
+            hold('KeyW', 'Space');
+            tap('Space');
+            run(1.6);
+            if (!t.grounded) break;
+          }
           run(70, () => !((t.grounded && t.pos.y < goal.top - 5) || t.swimming));
           hold();
           r.down = t.pos.y < goal.top - 5;
@@ -436,6 +446,7 @@ export default async ({ page, open, snap }) => {
         w = g.world,
         t = g.traveller,
         out = { glide: [], whistle: [], lights: [] };
+      j.guided = true;
       j.places.penny.lit = true;
       for (const l of w.lighthouses.list) {
         t.riding = false;
@@ -881,6 +892,52 @@ export default async ({ page, open, snap }) => {
     say('losing the mouse ends the talk first, and only then pauses', r.lock.every(Boolean), String(r.lock));
     say('Esc puts a letter away', r.letter && r.put);
     await snap('mech-talk');
+  }
+  if (part === 'ashore') {
+    // berth against everything that stands on the sea floor, from every side, and step off: never into the rock
+    const r = await page.evaluate(async () => {
+      const g = longEbb.game,
+        t = g.traveller,
+        s = g.skiff,
+        out = [];
+      for (const l of g.world.lighthouses.list.filter((q) => q.place.id !== 'home')) {
+        const o = { id: l.place.id, tried: 0, held: [] };
+        for (let k = 0; k < 40; k++) {
+          const a = k * 0.157 * 2,
+            q = l.R + (k < 20 ? 7 : 11);
+          t.riding = false;
+          s.place(l.place.x + Math.cos(a) * (q + 22), l.place.z + Math.sin(a) * (q + 22), a + Math.PI + (k % 5) * 0.12);
+          t.riding = true;
+          t.pos.copy(s.pos);
+          // straight at the tower until something stops her
+          s.vel.set(Math.cos(s.heading) * 14, 0, Math.sin(s.heading) * 14);
+          hold('KeyW');
+          run(2.2);
+          hold('KeyS');
+          run(0.8);
+          hold();
+          if (g.deed()?.text !== 'Step off') continue;
+          g.stepOff();
+          o.tried++;
+          const x = t.pos.x,
+            z = t.pos.z;
+          let far = 0;
+          for (let w = 0; w < 6 && far < 4; w++) {
+            hold('KeyW');
+            run(1.4, (c) => {
+              g.rig.yaw = a + w * 1.047;
+              if (c > 0.3 && c < 0.33) longEbb.input.fresh.add('Space');
+            });
+            far = Math.max(far, Math.hypot(t.pos.x - x, t.pos.z - z));
+          }
+          hold();
+          if (far < 4) o.held.push(`${(x - l.place.x).toFixed(1)},${(z - l.place.z).toFixed(1)}`);
+        }
+        out.push(o);
+      }
+      return out;
+    });
+    for (const o of r) say(`stepping off beside ${o.id} never lands her in a wall`, o.tried > 20 && !o.held.length, JSON.stringify(o));
   }
   if (part === 'loose') {
     const r = await page.evaluate(() => {

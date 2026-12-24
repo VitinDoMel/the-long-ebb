@@ -23,6 +23,7 @@ export default async ({ page, open, snap }) => {
       g.world.sea.setStep(tide, true);
       g.journey.taught = ['walk', 'sail', 'wind', 'drops', 'dry', 'brake', 'climb'];
       g.journey.boarded = true;
+      g.surge.wait = 1e9; // surges have a test of their own
       const run = (s, keys = []) => {
         for (let t = 0; t < s; t += 1 / 30) {
           inp.held.clear();
