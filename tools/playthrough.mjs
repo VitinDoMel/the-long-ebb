@@ -102,9 +102,12 @@ export default async ({ page, open, snap }) => {
         const s = g.skiff.pos;
         walk(s.x, s.z, 3.2, 40);
         if (g.deed()?.text !== 'Board the skiff') {
+          const from = spot(s);
           tap('KeyR');
-          wait(3);
-          walk(s.x, s.z, 3.2, 40);
+          step();
+          for (let c = 0; c < 30 && (g.calling || g.whistled); c += DT) step();
+          const lay = spot(s);
+          if (!walk(s.x, s.z, 3.2, 40)) note(`whistled: it came from ${from} to ${lay}, she is at ${spot(g.traveller.pos)}`);
         }
         use();
       }
