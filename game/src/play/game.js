@@ -368,9 +368,9 @@ export class Game {
       };
     const one = w.folk.near(p),
       boat = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
-    if (one && !(boat < 5 && (j.folk[one.id] || boat < one.root.position.distanceTo(p))))
+    if (one && !(boat < 6.5 && (j.folk[one.id] || boat < one.root.position.distanceTo(p))))
       return { text: j.folk[one.id] ? `Talk to ${one.name}` : `Warn ${one.name}`, run: () => this.warn(one) };
-    if (boat < 5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
+    if (boat < 6.5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
     return null;
   }
   /** Step into the skiff. */

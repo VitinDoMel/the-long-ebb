@@ -23,7 +23,7 @@ const LESSONS = [
   },
   {
     id: 'sing',
-    text: 'The lights of your course woke with the lamp. Run along them: they fill the sail, and a full garland is a lumen.',
+    text: 'The lights of your course are awake. Run along them: they fill the sail, and a full garland is a lumen.',
     hold: 9,
     when: (s) => s.riding && !s.first && s.sailing > 1.5,
   },
