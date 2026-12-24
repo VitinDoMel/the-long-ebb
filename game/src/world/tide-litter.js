@@ -153,13 +153,14 @@ export class TideLitter {
     );
     this.at = { x: 1e9, z: 1e9 };
   }
-  update(eye) {
-    if (Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 4) return;
+  update(eye, reach) {
+    if (reach === this.reach && Math.hypot(eye.x - this.at.x, eye.z - this.at.z) < 4) return;
     this.at = { x: eye.x, z: eye.z };
+    this.reach = reach;
     for (const name of NAMES) this.piles[name].count = 0;
     const i0 = Math.floor(eye.x / CELL),
       j0 = Math.floor(eye.z / CELL),
-      n = Math.ceil(REACH / CELL);
+      n = Math.ceil((REACH * reach) / CELL);
     for (let j = j0 - n; j <= j0 + n; j++) for (let i = i0 - n; i <= i0 + n; i++) this.dropAt(i, j, eye);
     for (const name of NAMES) this.piles[name].instanceMatrix.needsUpdate = true;
   }
@@ -167,7 +168,7 @@ export class TideLitter {
   dropAt(i, j, eye) {
     const x = (i + chance(i, j, 1)) * CELL,
       z = (j + chance(i, j, 2)) * CELL;
-    if (Math.hypot(x - eye.x, z - eye.z) > REACH) return;
+    if (Math.hypot(x - eye.x, z - eye.z) > REACH * this.reach) return;
     const drift = noise(x / 19 + 4, z / 19),
       reef = noise(x / 34 + 70, z / 34),
       y = groundHeight(x, z);

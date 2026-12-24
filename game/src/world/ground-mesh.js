@@ -57,6 +57,7 @@ float groundRidge(vec2 p){ float w = gn(p*0.11)*7.0 + gn(p*0.5)*1.6; float s = 0
   return mix(s*s, t*t*0.7, smoothstep(0.5, 0.72, gn(p*0.045 + 7.0)))*2.0 - 1.0; }
 float groundSwell(vec2 p){ return sin(dot(p, vec2(0.8,0.6))*0.62 + gn(p*0.06)*9.0); }
 /** Dried mud: distance to the nearest crack between plates. */
+uniform float uPlain;
 float groundCrack(vec2 p){ vec2 i=floor(p), f=fract(p); float a=9.0, b=9.0; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y); vec2 r=o+vec2(gh(i+o),gh(i+o+31.7))*0.9-f; float d=dot(r,r); if(d<a){b=a;a=d;} else if(d<b) b=d; } return sqrt(b)-sqrt(a); }`,
   color: /* glsl */ `
 vec2 gp = vAirWorld.xz; float gd = distance(vAirWorld, cameraPosition);
@@ -68,9 +69,11 @@ diffuseColor.rgb *= mix(1.0, 0.74 + strata * 0.52, steep);
 float ring = abs(fract(vAirWorld.y / 7.0 + 0.5) - 0.5) * 7.0;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.84), (1.0 - smoothstep(0.05, 0.42, ring)) * 0.28 * (1.0 - steep * 0.5) * (1.0 - smoothstep(400.0, 1100.0, gd)));
 // ripples, near the eye
+float pan = 0.0;
+if (uPlain < 0.5) {
 float rip = groundRidge(gp);
 float flatNear = (1.0 - smoothstep(24.0, 130.0, gd)) * (1.0 - steep);
-float pan = smoothstep(0.56, 0.7, gn(gp * 0.028 + 3.0)) * (1.0 - smoothstep(0.0, 2.0, vAirWorld.y));
+pan = smoothstep(0.56, 0.7, gn(gp * 0.028 + 3.0)) * (1.0 - smoothstep(0.0, 2.0, vAirWorld.y));
 diffuseColor.rgb *= 1.0 + rip * 0.13 * flatNear * (1.0 - pan);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.1, 1.0) + 0.02, smoothstep(0.45, 0.95, rip) * flatNear * (1.0 - pan));
 diffuseColor.rgb *= 1.0 + groundSwell(gp) * 0.05 * (1.0 - smoothstep(60.0, 320.0, gd)) * (1.0 - steep);
@@ -83,6 +86,7 @@ diffuseColor.rgb *= 0.95 + gn(gp * 6.0) * 0.1 * (1.0 - smoothstep(8.0, 40.0, gd)
 // salt sparkle
 vec2 grain = gp * 13.0; float sp = gh(floor(grain));
 diffuseColor.rgb += step(0.9955, sp) * smoothstep(0.42, 0.2, length(fract(grain) - 0.5)) * 0.55 * (1.0 - steep) * (1.0 - smoothstep(6.0, 34.0, gd)) * (0.5 + 0.5 * sin(uTime * 2.0 + sp * 9000.0));
+}
 // wet sand at the tide line, blue shade below it
 float wet = smoothstep(uSea + 1.6, uSea + 0.1, vAirWorld.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.66, 0.74), wet * 0.8);
@@ -92,7 +96,7 @@ float vein = smoothstep(0.86, 0.98, 1.0 - abs(gn(gp * 0.09) - 0.5) * 2.0) * gn(g
 vec3 deepGlow = vec3(0.1, 0.75, 0.8) * vein * smoothstep(-30.0, -48.0, vAirWorld.y) * (0.12 + uNight * 0.9);`,
   normal: /* glsl */ `
 float rfade = (1.0 - smoothstep(16.0, 105.0, gd)) * (1.0 - steep);
-if (rfade > 0.01) { vec2 e = vec2(0.06, 0.0); float r0 = groundRidge(gp);
+if (rfade > 0.01 && uPlain < 0.5) { vec2 e = vec2(0.06, 0.0); float r0 = groundRidge(gp);
   vec3 bump = vec3(groundRidge(gp + e.xy) - r0, 0.0, groundRidge(gp + e.yx) - r0) * 0.95 * rfade * (1.0 - pan);
   bump += vec3(groundSwell(gp + vec2(0.6, 0.0)) - groundSwell(gp), 0.0, groundSwell(gp + vec2(0.0, 0.6)) - groundSwell(gp)) * 0.42 * rfade;
   normal = normalize(normal - mat3(viewMatrix) * bump); }`,
@@ -227,9 +231,9 @@ export class GroundMesh {
     this.group.add(farLands());
   }
   /** Pick each chunk's level of detail for where the eye is. */
-  update(eye) {
+  update(eye, reach) {
     for (const c of this.chunks) {
-      const d = Math.max(Math.abs(c.x - eye.x), Math.abs(c.z - eye.z));
+      const d = Math.max(Math.abs(c.x - eye.x), Math.abs(c.z - eye.z)) / reach;
       const want = d < 230 ? 0 : d < 430 ? 1 : d < 800 ? 2 : 3;
       c.levels.forEach((m, i) => {
         m.visible = i === want;

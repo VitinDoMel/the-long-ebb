@@ -12,6 +12,7 @@ export class Post {
       new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false }),
       new THREE.WebGLRenderTarget(4, 4, { ...half, depthBuffer: false }),
     ]);
+    this.from = 0;
     this.scene = new THREE.Scene();
     this.eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -67,12 +68,17 @@ void main(){
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.scene, this.eye);
   }
+  /** Leave out the widest, dearest ring of the glow. */
+  lighten(on) {
+    this.from = on ? 1 : 0;
+  }
   render(scene, camera, glass) {
     this.renderer.setRenderTarget(this.frame);
     this.renderer.render(scene, camera);
     let src = this.frame.texture;
     this.small.forEach(([a, b], i) => {
-      if (i === 0) {
+      if (i < this.from) return;
+      if (i === this.from) {
         this.bright.uniforms.t.value = src;
         this.run(this.bright, a);
       } else {
@@ -88,6 +94,7 @@ void main(){
       this.run(this.blur, a);
       src = a.texture;
       this.final.uniforms[`b${i}`].value = src;
+      if (i === 1 && this.from) this.final.uniforms.b0.value = src;
     });
     this.final.uniforms.t.value = this.frame.texture;
     this.final.uniforms.glass.value = glass;

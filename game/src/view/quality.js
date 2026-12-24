@@ -1,10 +1,12 @@
-// Keeps slow machines playable: when frames run late, gives up sharpness first, then shadow detail, then the mirror in the puddles.
+// Keeps slow machines playable: when frames run late, gives up sharpness first, then shadow detail, the mirror in the puddles, and how far off small things are drawn.
+import { air } from '../world/atmosphere.js';
+
 const STEPS = [
-  { scale: 1, samples: 4, shadow: 4096, everyShadow: 1, mirror: true },
-  { scale: 0.85, samples: 4, shadow: 2048, everyShadow: 1, mirror: true },
-  { scale: 0.7, samples: 2, shadow: 2048, everyShadow: 2, mirror: true },
-  { scale: 0.6, samples: 0, shadow: 1024, everyShadow: 3, mirror: false },
-  { scale: 0.45, samples: 0, shadow: 1024, everyShadow: 6, mirror: false },
+  { scale: 1, samples: 4, shadow: 4096, span: 120, everyShadow: 1, mirror: true, reach: 1 },
+  { scale: 0.85, samples: 4, shadow: 2048, span: 120, everyShadow: 1, mirror: true, reach: 1 },
+  { scale: 0.7, samples: 2, shadow: 2048, span: 90, everyShadow: 2, mirror: true, reach: 0.75 },
+  { scale: 0.6, samples: 0, shadow: 1024, span: 50, everyShadow: 2, mirror: false, reach: 0.5 },
+  { scale: 0.45, samples: 0, shadow: 512, span: 26, everyShadow: 3, mirror: false, reach: 0.22, plain: true },
 ];
 const LATE = 0.026; // seconds: under about 38 frames a second
 
@@ -29,7 +31,12 @@ export class Quality {
     shadow.mapSize.set(step.shadow, step.shadow);
     shadow.map?.dispose();
     shadow.map = null;
+    Object.assign(shadow.camera, { left: -step.span, right: step.span, top: step.span, bottom: -step.span });
+    shadow.camera.updateProjectionMatrix();
+    this.world.reach = step.reach;
     this.world.puddles.mirrored = step.mirror;
+    air.uPlain.value = Number(Boolean(step.plain));
+    this.post.lighten(Boolean(step.plain));
     this.post.sharpen(step.samples);
     this.settle();
   }

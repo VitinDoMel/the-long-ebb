@@ -13,7 +13,7 @@ const HOURS = [
   [9.5, '#1f7fb4', '#6cc4cc', '#ffe6bf', '#fff0d2', 3.1, '#a9d8ec', '#b98a76', 1.45],
   [14, '#1b86bd', '#7bcfd2', '#fdeccb', '#fff5df', 3.2, '#b4def0', '#bd9079', 1.45],
   [17.2, '#2a6da3', '#8ec0b9', '#ffcf8e', '#ffd08a', 3.0, '#a8c4dc', '#b07468', 1.35],
-  [19, '#33407f', '#b06c8a', '#ff9a5c', '#ff9a5a', 2.2, '#9a8cc4', '#8a4c62', 1.3],
+  [19, '#34397f', '#e0806c', '#ffa24e', '#ff9a5a', 2.2, '#9a8cc4', '#8a4c62', 1.3],
   [20.4, '#1a2358', '#4c4584', '#b8708c', '#b6a6ff', 0.6, '#6c72c0', '#4a3764', 1.3],
   [24, '#0d1440', '#27336f', '#5a5f9a', '#a9b8ff', 0.75, '#5a6cc0', '#3b3360', 1.25],
 ].map((r) => ({
@@ -38,6 +38,7 @@ export const air = {
   uHaze: { value: 0.0005 },
   uSea: { value: -62 },
   uNight: { value: 0 },
+  uPlain: { value: 0 }, // 1 on the slowest machines: fine grain on the ground is left out
   uWind: { value: new THREE.Vector2(1, 0) },
 };
 export const clock = { hour: 8.4, night: 0 };

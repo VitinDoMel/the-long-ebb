@@ -377,10 +377,10 @@ export class Flora {
     }
     yield 1;
   }
-  update(eye) {
+  update(eye, reach) {
     for (const p of this.patches) {
       const d = Math.hypot(Math.max(0, Math.abs(p.x - eye.x) - CELL / 2), Math.max(0, Math.abs(p.z - eye.z) - CELL / 2));
-      p.mesh.visible = d < p.near;
+      p.mesh.visible = d < p.near * reach;
     }
   }
 }

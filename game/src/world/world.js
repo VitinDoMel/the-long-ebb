@@ -19,6 +19,7 @@ import { raiseWonders } from '../landmarks/wonders.js';
 import { raiseLanternHead } from '../landmarks/lantern-head.js';
 import { Puddles } from './puddles.js';
 import { SkyRays } from '../characters/sky-rays.js';
+import { Whales } from '../characters/whales.js';
 
 export class World {
   constructor() {
@@ -30,6 +31,8 @@ export class World {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.35;
     Object.assign(this.sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 620 });
+    this.hearth = 0; // least light the lantern gives, whatever the hour
+    this.reach = 1; // how far detail is drawn: slow machines lower it
     this.lantern = new THREE.PointLight(0xffb866, 0, 26, 1.4); // Oona's own light, brighter as the day goes
     this.scene.add(this.sun, this.sun.target, this.hemi, this.lantern);
   }
@@ -55,6 +58,7 @@ export class World {
     this.vents = new Vents(s);
     yield [0.94, 'Waking the wind'];
     this.rays = new SkyRays(s);
+    this.whales = new Whales(s);
     this.crab = new OldTenement(s);
     this.lumens = new Lumens(s);
     this.keepsakes = new Keepsakes(s);
@@ -72,15 +76,16 @@ export class World {
     this.sun.target.position.set(fx, focus.y, fz);
     this.sun.position.set(fx + d.x * 300, focus.y + Math.max(d.y, 0.16) * 300, fz + d.z * 300);
     this.lantern.position.set(focus.x + (eye.x - focus.x) * 0.3, focus.y + 2.8, focus.z + (eye.z - focus.z) * 0.3);
-    this.lantern.intensity = air.uNight.value * 9;
-    this.ground.update(eye);
-    this.flora.update(eye);
-    this.litter.update(eye);
+    this.lantern.intensity = Math.max(air.uNight.value * 9, this.hearth);
+    this.ground.update(eye, this.reach);
+    this.flora.update(eye, this.reach);
+    this.litter.update(eye, this.reach);
     this.sea.update(dt, eye);
     this.puddles.update(eye, this.sea.level);
     this.wind.update(dt, eye);
     this.lighthouses.update(dt, time);
     this.rays.update(dt, time, skiff);
+    this.whales.update(dt, this.sea.level, skiff);
     this.trails.update(dt);
   }
 }
