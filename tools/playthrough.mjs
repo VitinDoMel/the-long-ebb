@@ -419,7 +419,7 @@ export default async ({ page, open, snap }) => {
       const p = { x: 95, z: 330 },
         t = 0.62,
         o = (x, z) => [p.x + x * Math.cos(t) + z * Math.sin(t), p.z - x * Math.sin(t) + z * Math.cos(t)];
-      window.gang = [o(33.5, 20), o(8, 20), o(7.8, -21.5)];
+      window.gang = [o(33.5, 20), o(8, 20), o(5.6, -21.5)];
     });
     for (const id of process.env.BOXES.split(',')) {
       await page.evaluate((id) => {

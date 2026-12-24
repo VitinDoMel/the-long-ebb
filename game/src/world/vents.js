@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { VENTS } from '../places.js';
 import { groundHeight } from './terrain.js';
 import { air } from './atmosphere.js';
-import { addPost } from '../play/solids.js';
+import { addShape } from '../play/shapes.js';
 import { Forge } from '../kit/forge.js';
 
 const RADIUS = 9,
@@ -15,6 +15,7 @@ export class Vents {
     const f = new Forge(140);
     f.shade = 0.08;
     for (let i = 0; i < 14; i++) {
+      if (i % 5 < 2) continue; // three ways in between the stones
       const a = i * 0.449,
         r = 4.6 + f.random();
       f.tube(i % 2 ? '#8f5566' : '#c98474', Math.cos(a) * r, -1, Math.sin(a) * r, 1.4, 0.7, 2 + f.random() * 1.6, 6, 0, i);
@@ -34,11 +35,11 @@ export class Vents {
       const g = f.group();
       g.position.set(v.x, v.y, v.z);
       scene.add(g);
+      addShape(g);
       const m = new THREE.Mesh(column, material);
       m.position.set(v.x, v.y, v.z);
       m.renderOrder = 6;
       scene.add(m);
-      for (let i = 0; i < 14; i += 2) addPost(v.x + Math.cos(i * 0.449) * 5, v.z + Math.sin(i * 0.449) * 5, 0.45, v.y - 2, v.y + 0.6); // low and slim: a rim to step through, not a fence
     }
   }
   /** For an open cloak at a point: how hard the air lifts (0..1) and the way back to the middle of the column. */

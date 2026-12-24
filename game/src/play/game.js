@@ -74,6 +74,7 @@ export class Game {
     this.talk = new Talk(this.hud, this.sound);
     this.traveller.loose = this.skiff.loose = this.world.loose;
     this.traveller.company = () => this.company();
+    this.skiff.company = () => this.people(this.skiff.pos);
     this.fresh();
   }
   /** A new journey: Oona outside her door, the skiff at the ramp, the tide far out. */
@@ -236,7 +237,7 @@ export class Game {
     );
     t.model.root.visible = !(this.aiming && this.rig.dist < 1.4);
     t.model.scarf.visible = t.model.root.visible;
-    w.update(dt, this.time, this.camera.position, this.finale?.focus ?? on.pos, t.riding ? s : null);
+    w.update(dt, this.time, this.camera.position, this.finale?.focus ?? on.pos, t.riding ? s : null, s.pos);
     w.trails.behind(s, dt, w.wind, w.sea);
     w.trails.roll(s);
     w.litter.stir(on.pos, t.riding ? 1.5 : 0.5);
@@ -425,11 +426,17 @@ export class Game {
   *company() {
     const { skiff: s, world: w } = this,
       p = this.traveller.pos;
-    yield { ...at(w.keepsakes.bask.position), r: 0.5, tall: 1.7 };
-    for (const { root } of w.folk.list) if (Math.abs(root.position.x - p.x) < 4) yield { ...at(root.position), r: 0.35, tall: 1.75 };
+    yield* this.people(p);
+    yield { ...at(w.works.get('far').cage.getWorldPosition(n)), y: n.y - 0.8, r: 0.7, tall: 1.9 };
     for (const k of w.keepsakes.list) if (k.group.visible && Math.abs(k.pos.x - p.x) < 4) yield { ...at(k.pos), r: 0.45, tall: 0.9 };
     for (const along of [-1.5, 0, 1.5])
       yield { x: s.pos.x + Math.cos(s.heading) * along, y: s.pos.y, z: s.pos.z + Math.sin(s.heading) * along, r: 0.75, tall: 1.2 };
+  }
+  /** Everybody within a few metres of p. */
+  *people(p) {
+    const { keepsakes, folk } = this.world;
+    for (const [root, r] of [[keepsakes.bask, 0.5], ...folk.list.map((one) => [one.root, 0.35])])
+      if (Math.abs(root.position.x - p.x) < 4) yield { ...at(root.position), r, tall: 1.75 };
   }
   /** The one thing E would do right here. */
   deed() {
@@ -838,6 +845,7 @@ export class Game {
       this.rig.shake = Math.max(this.rig.shake, e === 'bump' ? 1 : 0.35);
       this.world.trails.burst(p.x, p.y + 0.2, p.z, on === this.skiff ? 14 : 5, on === this.skiff ? 5 : 2, on === this.skiff ? 1.1 : 0.4, 0);
     }
+    if (e === 'brush' || e === 'bump') this.world.flora.knock(p.x, p.z, e === 'bump' ? 1 : 0.5);
     if (e === 'splash') this.world.trails.burst(p.x, p.y + 0.6, p.z, 26, 7, 0.9, 1);
   }
 }

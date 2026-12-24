@@ -20,7 +20,8 @@ const shape = (key, make) => {
 export class Forge {
   constructor(seed = 1) {
     this.random = makeRandom(seed);
-    this.layers = { solid: { p: [], c: [] }, double: { p: [], c: [] }, glow: { p: [], c: [] } };
+    // double is cloth and leaves, seen from both sides; shell is planking, seen from both sides and as hard as anything solid
+    this.layers = { solid: { p: [], c: [] }, double: { p: [], c: [] }, shell: { p: [], c: [] }, glow: { p: [], c: [] } };
     this.stack = [new THREE.Matrix4()];
     this.shade = 0.05;
     this.layer = 'solid';
@@ -152,7 +153,7 @@ export class Forge {
   quad(color, a, b, c, d) {
     return this.triangles([...a, ...b, ...c, ...a, ...c, ...d], color);
   }
-  /** Skin a list of cross sections (arrays of [x, y, z] with equal counts). `paint(ring, side)` picks the colour. */
+  /** Skin a list of cross sections (arrays of [x, y, z] with equal counts). `paint(ring, side)` picks the colour, or null to leave a gap. */
   loft(sections, paint, close = false) {
     for (let r = 0; r < sections.length - 1; r++) {
       const A = sections[r],
@@ -160,7 +161,8 @@ export class Forge {
         n = A.length;
       for (let i = 0; i < (close ? n : n - 1); i++) {
         const j = (i + 1) % n;
-        this.quad(paint(r, i), A[i], A[j], B[j], B[i]);
+        const ink = paint(r, i);
+        if (ink) this.quad(ink, A[i], A[j], B[j], B[i]);
       }
     }
     return this;
@@ -175,7 +177,7 @@ export class Forge {
     return this.on('double', () => this.loft(ends, () => paint));
   }
   /** A boat hull, bow toward -z: length, beam, depth, sheer. Painted in bands from keel to rail. */
-  hull(l, w, h, paints, sheer = 0.25, stern = 0.72, n = 14) {
+  hull(l, w, h, paints, sheer = 0.25, stern = 0.72, n = 14, gate = null) {
     const sections = [],
       ribs = paints.length;
     for (let i = 0; i <= n; i++) {
@@ -195,11 +197,11 @@ export class Forge {
       }
       sections.push(row);
     }
-    this.on(this.layer === 'solid' ? 'double' : this.layer, () =>
-      this.loft(sections, (r, i) => paints[Math.min(ribs - 1, Math.floor(Math.abs(i + 0.5 - ribs)))]),
+    this.on(this.layer === 'solid' ? 'shell' : this.layer, () =>
+      this.loft(sections, (r, i) => (gate?.(r, i) ? null : paints[Math.min(ribs - 1, Math.floor(Math.abs(i + 0.5 - ribs)))])),
     );
     const last = sections.at(-1);
-    this.on('double', () => {
+    this.on('shell', () => {
       for (let i = 0; i < ribs; i++)
         this.quad(paints[Math.min(ribs - 1, ribs - 1 - i)], last[i], last[i + 1], last[2 * ribs - 1 - i], last[2 * ribs - i]);
     });
@@ -229,6 +231,7 @@ export class Forge {
     for (const [layer, material] of [
       ['solid', solidMaterial],
       ['double', doubleMaterial],
+      ['shell', doubleMaterial],
       ['glow', glowMaterial],
     ]) {
       const g = this.geometry(layer);
@@ -236,6 +239,7 @@ export class Forge {
       const m = new THREE.Mesh(g, material);
       m.castShadow = shadow && layer !== 'glow';
       m.receiveShadow = layer !== 'glow';
+      m.userData.firm = layer === 'solid' || layer === 'shell';
       group.add(m);
     }
     return group;

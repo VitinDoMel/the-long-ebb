@@ -51,6 +51,7 @@ export class Traveller {
     this.pos.x += x;
     this.pos.z += z;
     if (into >= 0) return;
+    if (into < -3.5) this.events.push('brush');
     v.x -= (into * x) / n;
     v.z -= (into * z) / n;
   }

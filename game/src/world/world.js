@@ -77,7 +77,8 @@ export class World {
     this.trails = new Trails(s);
     yield [1, 'Setting out'];
   }
-  update(dt, time, eye, focus, skiff = null, clockRate = 1) {
+  /** focus: what the camera follows. skiff: the one being sailed, or null. boat: where the skiff lies, sailed or not. */
+  update(dt, time, eye, focus, skiff, boat, clockRate = 1) {
     air.uTime.value = time;
     turnSky(dt * clockRate, this.sun, this.hemi);
     // before a surge the light goes the colour of old brass
@@ -97,6 +98,7 @@ export class World {
     this.lantern.intensity = Math.max(air.uNight.value * 9, this.hearth);
     this.ground.update(eye, this.reach);
     this.flora.update(eye, this.reach);
+    this.flora.wade(dt, focus, boat);
     this.litter.update(eye, this.reach);
     this.sea.update(dt, eye);
     this.loose.update(dt, this.sea);

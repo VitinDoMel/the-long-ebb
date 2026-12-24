@@ -29,7 +29,8 @@ function marigoldFerry(f, p, y) {
   const turn = 0.62,
     heel = 0.09;
   f.at(0, -2.6, 0, 0, turn, heel, () => {
-    f.hull(92, 21, 13, [RUST2, RUST, RUST, NAVY, NAVY, CREAM], 0.32, 0.8, 22);
+    // the bulwark is open where the gangway comes aboard
+    f.hull(92, 21, 13, [RUST2, RUST, RUST, NAVY, NAVY, CREAM], 0.32, 0.8, 22, (r, i) => i === 11 && (r === 15 || r === 16));
     f.box('#c79d6e', 0, 12.4, 6, 17.5, 0.6, 70);
     f.box(CREAM, 0, 15.6, 6, 14, 6, 52)
       .box('#e8d6b6', 0, 20.6, 4, 12.5, 4.2, 42)
@@ -422,7 +423,7 @@ function pearlBeds(f, p, y) {
           fan.push(row);
         }
         f.at(0, 0.4, 2.6, up ? open : 0, 0, 0, () =>
-          f.on('double', () => f.loft(fan, (k, j) => (j % 2 ? ['#b99ad6', '#8a6cb8'][up] : ['#e8d4f0', '#a98ccc'][up]))),
+          f.on('shell', () => f.loft(fan, (k, j) => (j % 2 ? ['#b99ad6', '#8a6cb8'][up] : ['#e8d4f0', '#a98ccc'][up]))),
         );
       }
       f.on('glow', () => f.ball(i ? '#e8f4ff' : '#c9b8ff', 0, 1.9, -0.6, 0.95, 0.95, 0.95, 2));

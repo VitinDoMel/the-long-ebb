@@ -128,6 +128,7 @@ export class Skiff {
     this.vel = new THREE.Vector3();
     this.heading = -Math.PI / 2;
     this.spin = 0;
+    this.company = () => []; // people in the way: { x, y, z, r, tall }
     this.skirt = { side: 0, left: 0 }; // which way it is going round a wall, and for how much longer
     this.lean = 0;
     this.boom = 0;
@@ -300,14 +301,14 @@ export class Skiff {
       p.x += (v.x * dt) / strides;
       p.z += (v.z * dt) / strides;
       this.loose?.shove(this, 1.5, p.y, p.y + 2, 4, nudge);
-      for (const wall of [() => pushOut(p, 1.5, p.y, p.y + 2, nudge, true), () => pushShapes(p, 1.1, HULL, nudge)]) {
+      for (const wall of [() => pushOut(p, 1.5, p.y, p.y + 2, nudge, true), () => pushShapes(p, 1.1, HULL, nudge), () => this.giveWay(nudge)]) {
         if (!wall()) continue;
         p.x += nudge.x;
         p.z += nudge.z;
         const n = Math.hypot(nudge.x, nudge.z) || 1,
           into = (v.x * nudge.x + v.z * nudge.z) / n;
         if (into < 0) {
-          if (into < -5) this.events.push('bump');
+          if (into < -2) this.events.push(into < -5 ? 'bump' : 'brush');
           v.x -= (1.25 * into * nudge.x) / n;
           v.z -= (1.25 * into * nudge.z) / n;
         }
@@ -354,6 +355,21 @@ export class Skiff {
     this.speed = Math.hypot(v.x, v.z);
     this.along = along;
     this.sailed += Math.hypot(p.x - ox, p.z - oz);
+  }
+  /** Nobody is run down: the hull goes round people. */
+  giveWay(out) {
+    const p = this.pos;
+    for (const o of this.company()) {
+      const dx = p.x - o.x,
+        dz = p.z - o.z,
+        d = Math.hypot(dx, dz) || 1e-3,
+        deep = o.r + 1.2 - d;
+      if (deep <= 0 || p.y > o.y + o.tall || p.y + 1.7 < o.y) continue;
+      out.x = (dx / d) * deep;
+      out.z = (dz / d) * deep;
+      return true;
+    }
+    return false;
   }
   /** Nose along a wall instead of butting at it. */
   glance(gx, gz, nx, nz, dt) {

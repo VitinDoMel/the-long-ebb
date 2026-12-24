@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=rays|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=rays|ram|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -442,6 +442,96 @@ export default async ({ page, open, snap }) => {
           JSON.stringify(r),
         );
     }
+  }
+  if (part === 'ram') {
+    // every kind that grows is run at head on, by her and by the skiff; what stops them is judged by the drawn triangles, not by the physics
+    const r = await page.evaluate(async () => {
+      const THREE = await import(new URL('./vendor/three.module.min.js', location.href)),
+        { FIRM } = await import(new URL('./src/world/flora.js', location.href)),
+        { pushShapes } = await import(new URL('./src/play/shapes.js', location.href)),
+        { pushOut } = await import(new URL('./src/play/solids.js', location.href)),
+        g = longEbb.game,
+        t = g.traveller,
+        s = g.skiff,
+        W = g.world,
+        ray = new THREE.Raycaster(),
+        a = new THREE.Vector3(),
+        d = new THREE.Vector3(),
+        m = new THREE.Matrix4(),
+        kinds = {};
+      W.scene.updateMatrixWorld(true);
+      W.scene.traverse((o) => o.isInstancedMesh && o.name && (kinds[o.name] ??= []).push(o));
+      /** Does the way from p to q, `up` above the feet, go through something drawn in this mesh? */
+      const through = (mesh, p, q, up) => {
+        a.set(p.x, p.y + up, p.z);
+        d.set(q.x - p.x, 0, q.z - p.z);
+        ray.near = 0;
+        ray.far = d.length();
+        if (ray.far < 1e-4) return false;
+        ray.set(a, d.normalize());
+        return ray.intersectObject(mesh, false).length > 0;
+      };
+      /** Something else that is solid, or could be kicked, on the way from p to q. */
+      const taken = (p, q) => {
+        for (let k = 0; k <= 1; k += 0.04) {
+          const at = { x: p.x + (q.x - p.x) * k, y: p.y, z: p.z + (q.z - p.z) * k };
+          if (pushShapes(at, 1.6, [0.5, 1.1, 1.7], {}) || pushOut(at, 1.6, at.y, at.y + 2, {}, false)) return true;
+          for (const b of W.loose.near(at.x, at.z)) if (Math.hypot(b.pos.x - at.x, b.pos.z - at.z) < 2.5 && b.wide > 0.5) return true;
+        }
+        return false;
+      };
+      const out = {};
+      delete kinds.lantern; // it hangs on a post, over everybody's head
+      delete kinds.shell; // shells roll: PART=loose
+      for (const [name, meshes] of Object.entries(kinds)) {
+        const one = (out[name] = { firm: name in FIRM, foot: 0, footIn: 0, hull: 0, hullIn: 0, slow: 0, felt: 0, where: '' });
+        for (const by of ['foot', 'hull']) {
+          const ups = by === 'foot' ? [0.7, 1.35] : [1.7],
+            back = by === 'foot' ? 6 : 13,
+            pace = by === 'foot' ? 7 : 13;
+          let tries = 0;
+          for (let k = 0; k < 900 && one[by] < 10; k++) {
+            const mesh = meshes[(k * 7) % meshes.length];
+            mesh.getMatrixAt((k * 5) % mesh.count, m);
+            const x = m.elements[12],
+              z = m.elements[14],
+              turn = k * 2.4,
+              from = { x: x - Math.cos(turn) * back, z: z - Math.sin(turn) * back };
+            from.y = ground(from.x, from.z);
+            const root = ground(x, z);
+            // level ground, dry, and something of it at that height in the way
+            if (Math.abs(root - from.y) > 0.5 || W.sea.surface(x, z) > root - 0.2 || ++tries > 300) continue;
+            const goal = { x: x + Math.cos(turn) * 3, y: from.y, z: z + Math.sin(turn) * 3 };
+            if (one.firm ? !ups.some((up) => through(mesh, from, goal, up)) : taken(from, goal)) continue;
+            const body = by === 'foot' ? t : s;
+            (by === 'foot' ? s : t).place(1e3, 1e3, 0);
+            body.place(from.x, from.z, turn);
+            body.vel.set(Math.cos(turn) * pace, 0, Math.sin(turn) * pace);
+            body.events.length = 0;
+            const was = { x: 0, y: 0, z: 0 };
+            let inside = false;
+            for (let i = 0; i < 100; i++) {
+              Object.assign(was, { x: body.pos.x, y: body.pos.y, z: body.pos.z });
+              if (by === 'foot') t.update(1 / 60, { x: Math.cos(turn), z: Math.sin(turn), jump: false, hold: true }, W.wind, W.sea, null);
+              else s.update(1 / 60, { steer: 0, sheet: true, brake: false, hop: false }, W.wind, W.sea);
+              if (one.firm && ups.every((up) => through(mesh, was, body.pos, up))) inside = true;
+              if ((body.pos.x - x) * Math.cos(turn) + (body.pos.z - z) * Math.sin(turn) > 2.5) break;
+            }
+            one[by]++;
+            if (inside) {
+              one[by + 'In']++;
+              one.where ||= [by, x.toFixed(0), z.toFixed(0)].join(' ');
+            }
+            if (body.events.some((e) => e === 'bump' || e === 'brush')) one.felt++;
+            if (!one.firm && (body.pos.x - x) * Math.cos(turn) + (body.pos.z - z) * Math.sin(turn) < 0) one.slow++;
+          }
+        }
+      }
+      return out;
+    });
+    for (const [name, k] of Object.entries(r))
+      if (k.firm) say(`${name} stops her and the skiff`, k.foot > 2 && k.hull > 2 && !k.footIn && !k.hullIn && k.felt > 0, JSON.stringify(k));
+      else say(`${name} gives way`, k.foot + k.hull > 0 && !k.slow, JSON.stringify(k));
   }
   if (part === 'rays') {
     // the flying things fly each for itself: both ways round, at their own paces, clear of the ground, the walls and her
