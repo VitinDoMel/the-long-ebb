@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|roofs|under|seen|whistle node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|roofs|under|seen|whistle|ashore node tools/drive.mjs tools/mechanics.mjs`.
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -1170,6 +1170,52 @@ export default async ({ page, open, snap }) => {
     rule('it can be sailed away again', (o) => o.freed > 4);
     const near = r.filter((o) => o.far < 11 && Math.abs(o.up) < 4).length;
     say('mostly right beside her', near > r.length * 0.7, `${near}/${r.length}, longest ${Math.max(...r.map((o) => o.s))} s`);
+  }
+  if (part === 'ashore') {
+    // berth against everything that stands on the sea floor, from every side, and step off: never into the rock
+    const r = await page.evaluate(async () => {
+      const g = longEbb.game,
+        t = g.traveller,
+        s = g.skiff,
+        out = [];
+      for (const l of g.world.lighthouses.list.filter((q) => q.place.id !== 'home')) {
+        const o = { id: l.place.id, tried: 0, held: [] };
+        for (let k = 0; k < 40; k++) {
+          const a = k * 0.157 * 2,
+            q = l.R + (k < 20 ? 7 : 11);
+          t.riding = false;
+          s.place(l.place.x + Math.cos(a) * (q + 22), l.place.z + Math.sin(a) * (q + 22), a + Math.PI + (k % 5) * 0.12);
+          t.riding = true;
+          t.pos.copy(s.pos);
+          // straight at the tower until something stops her
+          s.vel.set(Math.cos(s.heading) * 14, 0, Math.sin(s.heading) * 14);
+          hold('KeyW');
+          run(2.2);
+          hold('KeyS');
+          run(0.8);
+          hold();
+          if (g.deed()?.text !== 'Step off') continue;
+          g.stepOff();
+          o.tried++;
+          const x = t.pos.x,
+            z = t.pos.z;
+          let far = 0;
+          for (let w = 0; w < 6 && far < 4; w++) {
+            hold('KeyW');
+            run(1.4, (c) => {
+              g.rig.yaw = a + w * 1.047;
+              if (c > 0.3 && c < 0.33) longEbb.input.fresh.add('Space');
+            });
+            far = Math.max(far, Math.hypot(t.pos.x - x, t.pos.z - z));
+          }
+          hold();
+          if (far < 4) o.held.push(`${(x - l.place.x).toFixed(1)},${(z - l.place.z).toFixed(1)}`);
+        }
+        out.push(o);
+      }
+      return out;
+    });
+    for (const o of r) say(`stepping off beside ${o.id} never lands her in a wall`, o.tried > 20 && !o.held.length, JSON.stringify(o));
   }
   if (part === 'loose') {
     const r = await page.evaluate(() => {

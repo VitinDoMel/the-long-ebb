@@ -412,7 +412,9 @@ export class Game {
     const t = this.traveller,
       s = this.skiff;
     t.riding = false;
-    t.place(s.pos.x - Math.sin(s.heading) * 2.4, s.pos.z + Math.cos(s.heading) * 2.4, s.heading);
+    // over whichever side is open: port, starboard, the stern, the bow
+    const side = [Math.PI / 2, -Math.PI / 2, Math.PI, 0].map((a) => s.heading + a).find((a) => t.clear(s.pos, a, 2.4)) ?? s.heading + Math.PI / 2;
+    t.place(s.pos.x + Math.cos(side) * 2.4, s.pos.z + Math.sin(side) * 2.4, s.heading);
     if (s.afloat) t.pos.y = this.world.sea.level - 1.2;
     t.pos.y = Math.min(t.pos.y, s.pos.y + 1.5);
     t.vel.copy(s.vel).multiplyScalar(0.4);
