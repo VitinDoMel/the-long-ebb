@@ -142,8 +142,16 @@ export class Sound {
       f = MOON[i > 6 ? 12 - i : i];
     this.tone(f * 2, { len: 0.9, vol: 0.03 + Math.min(run, 24) * 0.0012, attack: 0.006, hall: 0.9 });
   }
+  /** Wood, shell or bone struck: `hard` 0..1. */
+  knock(hard) {
+    if (!this.ctx || this.ctx.currentTime < (this.quietTill ?? 0)) return;
+    this.quietTill = this.ctx.currentTime + 0.07;
+    this.puff(260 + Math.random() * 240, 0.09, 0.15 + hard * 0.5, 1.6);
+    this.tone(150 + Math.random() * 60, { type: 'triangle', len: 0.12, vol: 0.05 + hard * 0.12, slide: -50, hall: 0.15 });
+  }
   play(name) {
     if (!this.ctx) return;
+    if (name === 'knock') return void this.knock(0.35);
     if (name === 'lumen')
       [587, 880, 1175].forEach((f, i) => this.tone(f * (1 + (Math.random() - 0.5) * 0.004), { at: i * 0.07, len: 1.1, vol: 0.12 }));
     else if (name === 'step') this.puff(900 + Math.random() * 500, 0.07, 0.16, 0.8);

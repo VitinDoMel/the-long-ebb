@@ -16,7 +16,7 @@ export class Journey {
     this.time = 0;
     this.gifts = new Set();
     this.crabMet = false;
-    this.told = 0;
+    this.said = {}; // how many times each person has been listened to
     this.done = false;
     this.boarded = false;
     this.taught = [];
@@ -113,7 +113,7 @@ export class Journey {
           crabMet: this.crabMet,
           bellsMet: this.bellsMet,
           peals: this.peals,
-          told: this.told,
+          said: this.said,
           done: this.done,
           boarded: this.boarded,
           taught: this.taught,

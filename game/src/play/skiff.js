@@ -4,6 +4,7 @@ import { SAIL } from '../config.js';
 import { Forge } from '../kit/forge.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
 import { floorAt, pushOut } from './solids.js';
+import { pushShapes } from './shapes.js';
 import { ease, clamp, wrapAngle, lerp } from '../kit/random.js';
 import { doubleMaterial, dress } from '../world/atmosphere.js';
 
@@ -13,7 +14,8 @@ const TAU = Math.PI * 2,
   WOOD = '#a8744c',
   BRASS = '#d9a441',
   TEAL = '#1f7f86';
-const nudge = { x: 0, z: 0 },
+const HULL = [1.7], // the bow rides over whatever is lower than knee height
+  nudge = { x: 0, z: 0 },
   normal = new THREE.Vector3(),
   up = new THREE.Vector3(0, 1, 0),
   q = new THREE.Quaternion(),
@@ -286,19 +288,24 @@ export class Skiff {
     }
     const ox = p.x,
       oz = p.z;
-    p.x += v.x * dt;
-    p.z += v.z * dt;
-    if (pushOut(p, 1.5, p.y, p.y + 2, nudge)) {
-      p.x += nudge.x;
-      p.z += nudge.z;
-      const n = Math.hypot(nudge.x, nudge.z) || 1,
-        into = (v.x * nudge.x + v.z * nudge.z) / n;
-      if (into < 0) {
-        if (into < -5) this.events.push('bump');
-        v.x -= (1.25 * into * nudge.x) / n;
-        v.z -= (1.25 * into * nudge.z) / n;
+    const strides = Math.ceil((Math.hypot(v.x, v.z) * dt) / 0.8) || 1;
+    for (let k = 0; k < strides; k++) {
+      p.x += (v.x * dt) / strides;
+      p.z += (v.z * dt) / strides;
+      this.loose?.shove(this, 1.5, p.y, p.y + 2, 4, nudge);
+      for (const wall of [() => pushOut(p, 1.5, p.y, p.y + 2, nudge), () => pushShapes(p, 1.1, HULL, nudge)]) {
+        if (!wall()) continue;
+        p.x += nudge.x;
+        p.z += nudge.z;
+        const n = Math.hypot(nudge.x, nudge.z) || 1,
+          into = (v.x * nudge.x + v.z * nudge.z) / n;
+        if (into < 0) {
+          if (into < -5) this.events.push('bump');
+          v.x -= (1.25 * into * nudge.x) / n;
+          v.z -= (1.25 * into * nudge.z) / n;
+        }
+        this.glance(gx, gz, nudge.x / n, nudge.z / n, dt);
       }
-      this.glance(gx, gz, nudge.x / n, nudge.z / n, dt);
     }
     // a cliff face stops the bow
     const ahead = floorAt(p.x + gx * 2.2, p.z + gz * 2.2, p.y + 2.4, 1);

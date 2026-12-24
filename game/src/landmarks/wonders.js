@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { Forge } from '../kit/forge.js';
 import { trimUndertown } from './undertown-trim.js';
-import { furnishStreet, IN_THE_WAY } from './undertown-street.js';
+import { furnishStreet } from './undertown-street.js';
 import { WONDERS } from '../places.js';
 import { addPost, addBlock } from '../play/solids.js';
+import { addShape } from '../play/shapes.js';
 import { groundHeight } from '../world/terrain.js';
 
 const TAU = Math.PI * 2;
@@ -178,7 +179,7 @@ function grandmotherWhale(f, p, y) {
     const t = k / 8;
     f.on('glow', () => f.ball(k % 2 ? '#ffcf7a' : '#ff9f6a', -10 + t * 20, 9.4 - Math.sin(t * Math.PI) * 2.6, 2, 0.36, 0.45, 0.36, 1));
   }
-  f.box(WOOD, -4, 0.5, 8, 2.4, 1, 1.4, 0, 0.3).box(WOOD2, 4, 0.7, 9, 1.4, 1.4, 1.4, 0, 0.8).tube(TEAL, 6, 0, 6.4, 0.6, 0.6, 1.5, 8);
+  f.box(WOOD, -4, 0.5, 8, 2.4, 1, 1.4, 0, 0.3);
 }
 
 function threeAnchors(f, p, y) {
@@ -490,7 +491,6 @@ function undertownStreet(f, p, y) {
     f.beam(IRON, [s * 5.4, -1, z], [s * 5.4, 5, z + 0.2], 0.16, 0.12, 5).on('glow', () => f.ball('#8ff0e0', s * 5.4, 5.5, z + 0.2, 0.5, 0.7, 0.5));
   }
   f.pour(trimUndertown(houses)).pour(furnishStreet());
-  for (const [x, z, r, top] of IN_THE_WAY) addPost(p.x + x, p.z + z, r, y - 1, y + top);
 }
 
 const BUILDERS = {
@@ -520,6 +520,7 @@ export function* raiseWonders(scene) {
       }
     });
     scene.add(g);
+    addShape(g);
     yield i / WONDERS.length;
   }
 }

@@ -23,7 +23,7 @@ export const FOLK = [
     shows: 'minnow',
     warned:
       'The tide? Here? I have only just got the street lit. Well, a lamplighter knows when to walk. Take my spare oil. There is a brass boat asleep in the Gut, south of here.',
-    home: 'Eleven lamps down there, all burning under water. I can see them from the pier.',
+    home: ['Eleven lamps down there, all burning under water. I can see them from the pier.', 'I trimmed yours. It smoked.'],
   },
   {
     id: 'quill',
@@ -38,7 +38,7 @@ export const FOLK = [
     shows: 'hourglass',
     warned:
       'Four hundred and six, four hundred and seven... You have made me lose count, so I may as well leave. Go through the coral hourglass on your way: it is the short road.',
-    home: 'I have started again from one. There is no hurry now.',
+    home: ['I have started again from one. There is no hurry now.', 'Ninety. Do not speak to me.'],
   },
   {
     id: 'bray',
@@ -52,7 +52,7 @@ export const FOLK = [
     skin: '#c98a62',
     shows: 'pearls',
     warned: 'She will float again? Then I should be ashore to salute her. Mind the clams to the east, they shut without a word.',
-    home: 'She lifted her nose when the water came. I saw it. I did.',
+    home: ['She lifted her nose when the water came. I saw it. I did.', 'I saluted. Somebody ought to.'],
   },
   {
     id: 'pell',
@@ -67,7 +67,7 @@ export const FOLK = [
     shows: 'kelpwood',
     warned:
       'Hear that flat one? Water will bring it up a half tone. I will listen from the hill. North of The Stilt the kelp has turned to stone: knock on it, it is an E.',
-    home: 'All forty in tune. You only had to add a sea.',
+    home: ['All forty in tune. You only had to add a sea.', 'Listen. That low one is new.'],
   },
   {
     id: 'hob',
@@ -81,7 +81,7 @@ export const FOLK = [
     skin: '#e0ab84',
     shows: 'grandmother',
     warned: 'I came for one plank and stayed nine years. Tell the whale I said goodbye: she lies where the roads cross, and she is good shelter.',
-    home: 'Made you a spoon. It floats, I tried it.',
+    home: ['Made you a spoon. It floats, I tried it.', 'Now I am making a fork.'],
   },
   {
     id: 'ines',
@@ -96,7 +96,7 @@ export const FOLK = [
     shows: 'undertown',
     warned:
       'I have watched for the water every morning, and it comes from behind me, with you. There is a whole town in the north channel. Go before it goes.',
-    home: 'I still look every morning. It is still there.',
+    home: ['I still look every morning. It is still there.', 'A ray went by at breakfast. It looked back.'],
   },
 ];
 

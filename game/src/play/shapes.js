@@ -1,0 +1,155 @@
+// What you see is what stops you: the triangles that are drawn also turn feet, heads and hulls away. Railings, the undersides of
+// stairs, handcarts, benches, boulders and coral all come from here; `solids.js` keeps only the smooth floors to walk on.
+import * as THREE from 'three';
+
+const CELL = 3,
+  YARD = 14; // metres to a square: inside one shape, and between copies of small ones
+const big = [],
+  yards = new Map(),
+  spots = new Map();
+const a = new THREE.Vector3(),
+  b = new THREE.Vector3(),
+  c = new THREE.Vector3(),
+  hit = new THREE.Vector3(),
+  from = new THREE.Vector3(),
+  to = new THREE.Vector3(),
+  dir = new THREE.Vector3(),
+  face = new THREE.Triangle(a, b, c),
+  ray = new THREE.Ray();
+const key = (u, v) => (u + 2048) * 4096 + v + 2048;
+
+/** Triangles of one geometry, findable by where they stand on the ground. */
+class Shape {
+  constructor(geometry) {
+    this.p = geometry.attributes.position.array;
+    geometry.computeBoundingSphere();
+    this.reach = geometry.boundingSphere.center.length() + geometry.boundingSphere.radius;
+    const count = this.p.length / 9;
+    this.all = Array.from({ length: count }, (_, i) => i);
+    if (count < 700) return;
+    this.cells = new Map();
+    for (let i = 0; i < count; i++) {
+      const [x0, x1, z0, z1] = this.span(i);
+      for (let u = Math.floor(x0 / CELL); u <= Math.floor(x1 / CELL); u++)
+        for (let v = Math.floor(z0 / CELL); v <= Math.floor(z1 / CELL); v++) {
+          const k = key(u, v);
+          if (!this.cells.has(k)) this.cells.set(k, []);
+          this.cells.get(k).push(i);
+        }
+    }
+  }
+  span(i) {
+    const { p } = this,
+      k = i * 9;
+    return [
+      Math.min(p[k], p[k + 3], p[k + 6]),
+      Math.max(p[k], p[k + 3], p[k + 6]),
+      Math.min(p[k + 2], p[k + 5], p[k + 8]),
+      Math.max(p[k + 2], p[k + 5], p[k + 8]),
+    ];
+  }
+  /** Every triangle that may lie within r of (x, z). */
+  near(x, z, r) {
+    if (!this.cells) return this.all;
+    const u0 = Math.floor((x - r) / CELL),
+      u1 = Math.floor((x + r) / CELL),
+      v0 = Math.floor((z - r) / CELL),
+      v1 = Math.floor((z + r) / CELL);
+    if (u0 === u1 && v0 === v1) return this.cells.get(key(u0, v0)) ?? [];
+    const found = new Set();
+    for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) for (const i of this.cells.get(key(u, v)) ?? []) found.add(i);
+    return found;
+  }
+  load(i) {
+    a.fromArray(this.p, i * 9);
+    b.fromArray(this.p, i * 9 + 3);
+    c.fromArray(this.p, i * 9 + 6);
+  }
+}
+
+/** Something large that never moves: its solid triangles stop bodies. */
+export function addShape(group) {
+  group.updateMatrixWorld(true);
+  const mesh = group.children.find((m) => m.isMesh && m.geometry.attributes.position);
+  const shape = new Shape(mesh.geometry);
+  big.push({ shape, m: mesh.matrixWorld, inv: mesh.matrixWorld.clone().invert(), s: 1, x: group.position.x, z: group.position.z, r: shape.reach });
+}
+/** Many copies of something small. `stand` is false where the top is no place for a foot. */
+export function addCopies(geometry, matrices, stand = true) {
+  if (!spots.has(geometry)) spots.set(geometry, new Shape(geometry));
+  const shape = spots.get(geometry);
+  return matrices.map((m) => {
+    const s = Math.hypot(m.elements[0], m.elements[1], m.elements[2]),
+      one = { shape, m, inv: m.clone().invert(), s, x: m.elements[12], z: m.elements[14], r: shape.reach * s, stand };
+    for (let u = Math.floor((one.x - one.r) / YARD); u <= Math.floor((one.x + one.r) / YARD); u++)
+      for (let v = Math.floor((one.z - one.r) / YARD); v <= Math.floor((one.z + one.r) / YARD); v++) {
+        const k = key(u, v);
+        if (!yards.has(k)) yards.set(k, []);
+        yards.get(k).push(one);
+      }
+    return one;
+  });
+}
+function* around(x, z, r) {
+  for (const one of big) if (Math.hypot(one.x - x, one.z - z) < one.r + r) yield one;
+  for (const one of yards.get(key(Math.floor(x / YARD), Math.floor(z / YARD))) ?? []) if (Math.hypot(one.x - x, one.z - z) < one.r + r) yield one;
+}
+
+/** Push an upright body, felt at each of `heights` as a ball of radius r, sideways out of whatever it touches. */
+export function pushShapes(p, r, heights, out) {
+  out.x = 0;
+  out.z = 0;
+  let touched = false;
+  for (let pass = 0; pass < 3; pass++) {
+    let worst = 0,
+      px = 0,
+      pz = 0;
+    for (const one of around(p.x, p.z, r + 1))
+      for (const h of heights) {
+        from.set(p.x + out.x, p.y + h, p.z + out.z).applyMatrix4(one.inv);
+        const reach = r / one.s;
+        for (const i of one.shape.near(from.x, from.z, reach)) {
+          one.shape.load(i);
+          if (from.y - reach > Math.max(a.y, b.y, c.y) || from.y + reach < Math.min(a.y, b.y, c.y)) continue;
+          face.closestPointToPoint(from, hit);
+          const d = hit.distanceTo(from);
+          if (!(d < reach) || d < 1e-5) continue; // a triangle without area answers NaN
+          dir.subVectors(from, hit).divideScalar(d).transformDirection(one.m);
+          const level = Math.hypot(dir.x, dir.z);
+          if (level < 0.3) continue; // a floor or a ceiling, not a wall
+          const deep = Math.min(r, ((reach - d) * one.s) / level);
+          if (deep <= worst) continue;
+          worst = deep;
+          px = (dir.x / level) * deep;
+          pz = (dir.z / level) * deep;
+        }
+      }
+    if (!worst) break;
+    touched = true;
+    out.x += px;
+    out.z += pz;
+  }
+  return touched;
+}
+/** Height of the first face met going from y0 to y1 at (x, z), or null. */
+function meet(x, z, y0, y1, standing) {
+  let best = 2;
+  for (const one of around(x, z, 0.1)) {
+    if (standing && one.stand === false) continue;
+    from.set(x, y0, z).applyMatrix4(one.inv);
+    to.set(x, y1, z).applyMatrix4(one.inv);
+    dir.subVectors(to, from);
+    const far = dir.length();
+    ray.set(from, dir.divideScalar(far));
+    for (const i of one.shape.near(from.x, from.z, 0.05)) {
+      one.shape.load(i);
+      if (Math.max(a.y, b.y, c.y) < Math.min(from.y, to.y) || Math.min(a.y, b.y, c.y) > Math.max(from.y, to.y)) continue;
+      if (ray.intersectTriangle(a, b, c, false, hit)) best = Math.min(best, hit.distanceTo(from) / far);
+    }
+  }
+  return best <= 1 ? y0 + (y1 - y0) * best : null;
+}
+/** The underside a head would knock on between two heights. */
+export const ceilingAt = (x, z, low, high) => meet(x, z, low, high, false);
+/** The top of whatever a foot would find between two heights. */
+export const topAt = (x, z, high, low) => meet(x, z, high, low, true);

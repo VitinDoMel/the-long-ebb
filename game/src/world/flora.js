@@ -6,6 +6,7 @@ import { groundHeight, groundNormal, roadAt, roadLines } from './terrain.js';
 import { PLACES } from '../places.js';
 import { makeRandom, noise } from '../kit/random.js';
 import { dress, WET_GLSL, glowMaterial } from './atmosphere.js';
+import { addCopies } from '../play/shapes.js';
 import { addPost } from '../play/solids.js';
 
 const TAU = Math.PI * 2;
@@ -244,6 +245,9 @@ const KINDS = {
   },
 };
 
+/** What stands in the way as it is drawn; true where its top will bear a foot. Trees and spires have their own posts, weeds bend. */
+const FIRM = { stone: true, brain: true, shelf: true, fan: false, pipes: false, post: false };
+
 const CELL = 300,
   CELLS = WORLD.size / CELL;
 
@@ -253,7 +257,7 @@ export class Flora {
     this.patches = [];
     scene.add(this.group);
   }
-  *plant() {
+  *plant(loose) {
     const rnd = makeRandom(991),
       lots = new Map(),
       m = new THREE.Matrix4(),
@@ -368,6 +372,8 @@ export class Flora {
       mesh.receiveShadow = !kind.material;
       mesh.computeBoundingSphere();
       this.group.add(mesh);
+      if (name in FIRM) addCopies(geos[name], list, FIRM[name]);
+      if (name === 'shell') list.forEach((mat, i) => this.unmoor(loose, mesh, mat, i));
       this.patches.push({
         mesh,
         near: kind.near,
@@ -376,6 +382,29 @@ export class Flora {
       });
     }
     yield 1;
+  }
+  /** The big shells lie loose on the sand. */
+  unmoor(loose, mesh, mat, i) {
+    mesh.geometry.computeBoundingSphere();
+    mesh.boundingSphere.radius += 40; // they may roll some way from where they lay
+    const { center, radius } = mesh.geometry.boundingSphere,
+      pos = new THREE.Vector3(),
+      turn = new THREE.Quaternion(),
+      size = new THREE.Vector3();
+    mat.decompose(pos, turn, size);
+    const sink = center.clone().multiplyScalar(-size.x);
+    loose.add({
+      kind: 'shell',
+      pos: pos.sub(sink.clone().applyQuaternion(turn)),
+      turn,
+      wide: radius * 1.35 * size.x,
+      light: 1.3,
+      sink,
+      draw: (_, m) => {
+        mesh.setMatrixAt(i, m.scale(size));
+        mesh.instanceMatrix.needsUpdate = true;
+      },
+    });
   }
   update(eye, reach) {
     for (const p of this.patches) {

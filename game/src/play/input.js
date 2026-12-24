@@ -11,8 +11,10 @@ export class Input {
     this.click = false;
     this.locked = false;
     this.drag = false;
+    this.free = 0; // when Esc let the mouse go without a pause: it still looks around, and the next key takes it back
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (this.free && performance.now() - this.free > 1400) this.grab(); // browsers refuse any sooner
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       this.held.add(e.code);
       this.fresh.add(e.code);
@@ -24,7 +26,7 @@ export class Input {
       this.drag = false;
     });
     addEventListener('mousemove', (e) => {
-      if (this.locked || this.drag) {
+      if (this.locked || this.drag || this.free) {
         this.dx += e.movementX;
         this.dy += e.movementY;
       }
@@ -50,6 +52,7 @@ export class Input {
     );
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === surface;
+      if (this.locked) this.free = 0;
     });
   }
   grab() {

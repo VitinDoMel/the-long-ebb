@@ -110,14 +110,17 @@ surface.addEventListener('mousedown', () => {
   if (game.mode === 'play' && !chartOpen && !input.locked && !shot) input.grab();
 });
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && game.mode === 'play' && !chartOpen && $('#ledger').hidden && !shot) setPause(true);
+  if (document.pointerLockElement || game.mode !== 'play') return;
+  if (game.putAway())
+    input.free = performance.now(); // Esc ended a conversation, not the game
+  else if (!document.pointerLockElement && game.mode === 'play' && !chartOpen && $('#ledger').hidden && !shot) setPause(true);
 });
 
 /** One frame of world time; everything on screen follows from it. */
 function advance(dt) {
   if (game.mode === 'play') {
     if (input.pressed('KeyM', 'Tab') && !paused && game.freeze <= 0) setChart(!chartOpen);
-    if (chartOpen && input.pressed('Escape')) setChart(false);
+    if (input.pressed('Escape')) chartOpen ? setChart(false) : game.putAway();
     if (input.pressed('KeyN')) sound.mute(!sound.muted);
   }
   const playing = game.mode === 'play' && !chartOpen && !paused && $('#ledger').hidden;

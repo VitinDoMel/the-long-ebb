@@ -3,6 +3,7 @@ import { Forge } from '../kit/forge.js';
 import { HOME } from '../places.js';
 import { groundHeight } from '../world/terrain.js';
 import { addBlock, addPost } from '../play/solids.js';
+import { addShape } from '../play/shapes.js';
 
 const TAU = Math.PI * 2,
   CREAM = '#f6ead2',
@@ -107,7 +108,7 @@ export function raiseLanternHead(scene) {
       .at(5, 0.4, -51, 0.12, 0.5, 0, () => f.hull(5, 1.9, 1.1, [WOOD, TEAL, CREAM], 0.3, 0.7, 8));
   });
   addBlock(HOME.x + 40 + Math.sin(0.55) * 25.5, HOME.z - 40 - Math.cos(0.55) * 25.5, 4.2, 51, -0.55, 1e8, y0 + 0.65);
-  // washing, crates, nets, and a bench with a view
+  // washing on the line
   for (const [ax, az, bx, bz] of [
     [24, 22, 32, 14],
     [-24, 24, -33, 17],
@@ -124,12 +125,8 @@ export function raiseLanternHead(scene) {
       );
     }
   }
-  for (let i = 0; i < 9; i++) {
-    const a = 0.2 + i * 0.36,
-      r = 21 + (i % 3) * 2.5;
-    f.box(i % 2 ? WOOD : '#b98f62', Math.cos(a) * r, 0.5, Math.sin(a) * r, 1.1, 1.1, 1.1, 0, i);
-  }
   const g = f.group();
   g.position.set(HOME.x, y0, HOME.z);
   scene.add(g);
+  addShape(g);
 }

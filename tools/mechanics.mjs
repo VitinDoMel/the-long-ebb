@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk node tools/drive.mjs tools/mechanics.mjs`.
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -633,6 +633,330 @@ export default async ({ page, open, snap }) => {
       r.porch.join(' | '),
     );
     await snap('mech-folk');
+  }
+  if (part === 'solid') {
+    const r = await page.evaluate(async () => {
+      const g = longEbb.game,
+        t = g.traveller,
+        { place: HOME } = g.world.lighthouses.list.find((l) => l.place.id === 'home'),
+        { floorAt } = await import(new URL('./src/play/solids.js', location.href)),
+        { ceilingAt, topAt } = await import(new URL('./src/play/shapes.js', location.href)),
+        bad = { under: [], over: [], rail: [], jump: [], lane: [] },
+        count = { under: 0, over: 0, rail: 0, jump: 0, lane: 0 };
+      // only her own step is run, not the whole world's: there are thousands of these
+      const go = (seconds, a, each, leap = -1) => {
+        for (let k = 0; k < seconds * 60; k++) {
+          each?.(k / 60);
+          t.update(
+            1 / 60,
+            { x: a === null ? 0 : Math.cos(a), z: a === null ? 0 : Math.sin(a), jump: k === leap, hold: false },
+            g.world.wind,
+            g.world.sea,
+            null,
+          );
+        }
+      };
+      g.skiff.place(900, 900, 0);
+      const put = (x, y, z, vy = 0) => {
+        t.place(x, z);
+        t.pos.y = y;
+        t.vel.set(0, vy, 0);
+        t.grounded = !vy;
+        t.air = 1;
+        t.gliding = false;
+      };
+      const mark = (kind, ok, what) => {
+        count[kind]++;
+        if (!ok) bad[kind].push(what.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' '));
+      };
+      // every place something hangs overhead that can be jumped at from below
+      const under = (x, z, low, high, name) => {
+        for (let y = low; y < high;) {
+          const up = ceilingAt(x, z, y, high);
+          if (up === null) return;
+          const top = topAt(x, z, up + 2.2, up - 0.1) ?? up;
+          if (up - Math.max(ground(x, z), floorAt(x, z, up - 0.3, 0)) > 2.1 && top - up < 1.6) {
+            put(x, up - 1.95, z, 8.6);
+            let through = 0;
+            go(0.9, null, (s) => {
+              if (s > 0.05 && ceilingAt(t.pos.x, t.pos.z, t.pos.y + 0.7, t.pos.y + 1.68) !== null) through++;
+            });
+            mark('under', !through && t.pos.y < up - 1.2, [name, x, z, 'under', up, 'inside', through, 'ended', t.pos.y]);
+            // and from above the same floor bears her
+            if (floorAt(x, z, top + 0.4, 0) > top - 0.3) {
+              put(x, top + 1.7, z, -2);
+              go(0.9, null);
+              mark('over', t.pos.y > top - 0.4 || Math.hypot(t.pos.x - x, t.pos.z - z) > 0.6, [name, x, z, 'over', top, 'ended', t.pos.y]);
+            }
+          }
+          y = Math.max(top, up) + 0.3;
+        }
+      };
+      const { lighthouses } = g.world;
+      for (const l of lighthouses.list) {
+        const { x, z } = l.place,
+          mother = l.place === HOME;
+        for (let k = 0; k < 24; k++)
+          for (const r of mother ? [10.6] : [l.R + 0.7, l.R + 1.2, l.R + 1.7, l.rim - 0.7]) {
+            const a = (k / 24) * 6.283;
+            under(x + Math.cos(a) * r, z + Math.sin(a) * r, l.y + 0.2, l.top + 1.2, l.place.id);
+          }
+        if (mother) for (let d = 12; d < 28; d += 2) for (const e of [-1.2, 0, 1.2]) under(x + e, z - d, l.y + 0.2, l.top + 1, 'ramp');
+      }
+      const pier = (d) => [HOME.x + 40 + Math.sin(0.55) * d, HOME.z - 40 - Math.cos(0.55) * d];
+      for (let d = 4; d < 50; d += 3) under(...pier(d), ground(...pier(d)) + 0.2, ground(HOME.x, HOME.z) + 2, 'pier');
+      const m = g.world.keepsakes.list.find((k) => k.place.id === 'marigold').place,
+        my = ground(m.x, m.z);
+      for (let i = -9; i <= 9; i++) for (let j = -12; j <= 12; j++) under(m.x + i * 2.6, m.z + j * 2.6, my + 0.3, my + 21, 'marigold');
+      // railings: a walk at them is stopped, a jump goes over
+      const lean = (x, y, z, a, kind, passed, leap, name) => {
+        put(x, y, z);
+        go(0.1, null);
+        go(1.6, a, null, leap ? 7 : -1);
+        mark(kind, passed(t.pos) === leap, [name, a, 'at', t.pos.x - x, t.pos.y - y, t.pos.z - z]);
+      };
+      for (const l of lighthouses.list) {
+        if (l.place === HOME) continue;
+        const { x, z } = l.place;
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * 6.283,
+            off = Math.abs(Math.atan2(Math.sin(a - l.open.middle), Math.cos(a - l.open.middle)));
+          if (off < l.open.half + 0.25) continue;
+          const at = [x + Math.cos(a) * (l.rim - 1), l.top, z + Math.sin(a) * (l.rim - 1), a],
+            out = (p) => Math.hypot(p.x - x, p.z - z) > l.rim + 0.1 || p.y < l.top - 1;
+          lean(...at, 'rail', out, false, l.place.id);
+          lean(...at, 'jump', out, true, l.place.id);
+        }
+        // the stair's outer rail, all the way up
+        for (let h = 2; h < l.top - l.y - 1.5; h += 1.6) {
+          const a = l.stairAngle + (h / 6.4) * 6.283,
+            r = l.R + 1.2;
+          lean(
+            x + Math.cos(a) * r,
+            floorAt(x + Math.cos(a) * r, z + Math.sin(a) * r, l.y + h, 0.6),
+            z + Math.sin(a) * r,
+            a,
+            'lane',
+            (p) => Math.hypot(p.x - x, p.z - z) > l.R + 2.5,
+            false,
+            `${l.place.id} stair ${h.toFixed(1)}`,
+          );
+        }
+      }
+      for (let d = 4; d < 48; d += 6)
+        for (const side of [-1, 1]) {
+          const [x, z] = pier(d),
+            a = Math.atan2(Math.sin(0.55), Math.cos(0.55)) + (side > 0 ? 0 : Math.PI),
+            y = floorAt(x, z, 1e4, 0),
+            off = (p) => p.y < y - 0.8;
+          if (y - ground(x, z) < 1.8) continue;
+          lean(x, y, z, a, 'rail', off, false, `pier ${d}`);
+        }
+      return { bad, count };
+    });
+    for (const [kind, what] of Object.entries({
+      under: 'no floor or stair lets her through from below',
+      over: 'and each bears her from above',
+      rail: 'railings stop a walk',
+      jump: 'and a jump clears them',
+      lane: 'the stairs keep her in',
+    }))
+      say(
+        what,
+        !r.bad[kind].length && r.count[kind] > 10,
+        `${r.count[kind] - r.bad[kind].length}/${r.count[kind]} ${r.bad[kind].slice(0, 6).join(' | ')}`,
+      );
+  }
+  if (part === 'talk') {
+    const r = await page.evaluate(() => {
+      const g = longEbb.game,
+        t = g.traveller,
+        { bask } = g.world.keepsakes,
+        box = document.querySelector('#letter'),
+        words = () => (box.hidden ? null : box.querySelector('p').textContent),
+        out = {},
+        walkTo = (p, near) => {
+          hold('KeyW');
+          run(9, () => {
+            toward(p);
+            return t.pos.distanceTo(p) > near;
+          });
+          hold();
+          run(0.3);
+        },
+        away = (p, far) => {
+          hold('KeyW');
+          run(9, () => {
+            g.rig.yaw = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
+            return t.pos.distanceTo(p) < far;
+          });
+          hold();
+        };
+      g.skiff.place(900, 900, 0);
+      const talk = (one, name) => {
+        const p = one.position;
+        t.place(p.x + 5, p.z - 4);
+        walkTo(p, 2.6);
+        const o = { deed: g.deed()?.text, pages: [] };
+        tap('KeyE');
+        for (let k = 0; k < 40; k++) {
+          const w = words();
+          if (w && w !== o.pages.at(-1)) o.pages.push(w);
+          if (k === 0) o.keys = box.querySelector('div').textContent;
+          tap('KeyE');
+        }
+        o.closed = box.hidden;
+        o.twice = new Set(o.pages).size !== o.pages.length;
+        o.quiet = !g.deed();
+        away(p, 9);
+        walkTo(p, 2.6);
+        o.offered = g.deed()?.text;
+        tap('KeyE');
+        o.later = words();
+        // Esc
+        tap('Escape');
+        o.esc = box.hidden && g.mode === 'play' && document.querySelector('#pause').hidden;
+        // and walking off
+        away(p, 9);
+        walkTo(p, 2.6);
+        tap('KeyE');
+        o.third = words();
+        away(p, 6);
+        run(0.05);
+        o.left = box.hidden;
+        for (let k = 0; k < 9; k++) {
+          away(p, 9);
+          walkTo(p, 2.6);
+          tap('KeyE');
+          o.last = words();
+          if (!o.last) break;
+          tap('Escape');
+        }
+        out[name] = o;
+      };
+      talk(bask, 'bask');
+      talk(g.world.folk.list[2].root, 'bray');
+      // a keepsake's letter is put away with Esc too
+      const k = g.world.keepsakes.list[2];
+      g.openBox(k.place);
+      run(0.1);
+      out.letter = !box.hidden;
+      tap('Escape');
+      out.put = box.hidden;
+      return out;
+    });
+    for (const o of [r.bask, r.bray]) {
+      say(
+        'E turns the pages to the end',
+        o.pages.length >= 2 && !o.twice && o.closed && o.quiet,
+        JSON.stringify(o.pages.map((p) => p.length)) + o.keys,
+      );
+      say(
+        'later there is something else to say, and it is short',
+        o.later && !o.pages.includes(o.later) && o.later.length < 100,
+        `${o.offered}: ${o.later}`,
+      );
+      say('Esc ends it at once, without a pause', o.esc);
+      say('so does walking away', (!o.third || o.left) && o.third !== o.later, String(o.third));
+      say('and it runs out in the end', o.last === null, String(o.last));
+    }
+    say('Esc puts a letter away', r.letter && r.put);
+    await snap('mech-talk');
+  }
+  if (part === 'loose') {
+    const r = await page.evaluate(() => {
+      const g = longEbb.game,
+        t = g.traveller,
+        s = g.skiff,
+        { loose, litter } = g.world,
+        big = () => [...loose.yards.values()].flatMap((lot) => [...lot]),
+        out = { walk: [], sail: [], small: [], trap: [], still: [] };
+      s.place(900, 900, 0);
+      const crates = big().filter((b) => b.wide > 0.5);
+      // a shoulder: whatever is met either moves off or stops her, and never holds her
+      for (const b of crates.filter((_, i) => i % 9 === 0 || i > crates.length - 28)) {
+        const from = b.pos.clone(),
+          a = b.pos.x * 7;
+        t.place(b.pos.x - Math.cos(a) * 3, b.pos.z - Math.sin(a) * 3);
+        t.pos.y = Math.max(t.pos.y - 0, ground(t.pos.x, t.pos.z));
+        g.rig.yaw = a;
+        hold('KeyW', 'ShiftLeft');
+        let inside = 0;
+        run(1.6, () => {
+          g.rig.yaw = a;
+          if (Math.hypot(b.pos.x - t.pos.x, b.pos.z - t.pos.z) < b.r * 0.6 && Math.abs(b.pos.y - t.pos.y - 0.6) < 0.5) inside++;
+        });
+        hold();
+        run(5);
+        out.walk.push({
+          v: +(b.vel.length() + b.whirl.length() * b.wide).toFixed(2),
+          y: b.pos.y - g.world.sea.level,
+          wide: +b.wide.toFixed(1),
+          went: +b.pos.distanceTo(from).toFixed(1),
+          inside,
+          sunk: +(ground(b.pos.x, b.pos.z) - b.pos.y).toFixed(2),
+          rest: !loose.awake.has(b),
+        });
+      }
+      // a hull
+      for (const b of crates.filter((_, i) => i % 40 === 5).slice(0, 14)) {
+        const from = b.pos.clone(),
+          a = b.pos.z * 3;
+        t.riding = true;
+        s.place(b.pos.x - Math.cos(a) * 14, b.pos.z - Math.sin(a) * 14, a);
+        s.vel.set(Math.cos(a) * 16, 0, Math.sin(a) * 16);
+        run(1.4, () => {
+          if (Number.isNaN(s.pos.x + s.pos.y + s.vel.y + b.pos.x))
+            throw Error('NaN ' + JSON.stringify([b.wide, from, a, s.pos, s.vel, b.pos, b.vel]));
+        });
+        t.riding = false;
+        s.place(900, 900, 0);
+        t.place(b.pos.x + 12, b.pos.z + 12);
+        run(5);
+        out.sail.push({
+          wide: +b.wide.toFixed(1),
+          went: +b.pos.distanceTo(from).toFixed(1),
+          sunk: +(ground(b.pos.x, b.pos.z) - b.pos.y).toFixed(2),
+          rest: !loose.awake.has(b),
+        });
+      }
+      // small finds underfoot
+      t.place(20, 640);
+      run(0.2);
+      const before = litter.moved.size;
+      hold('KeyW', 'ShiftLeft');
+      run(12, (k) => {
+        g.rig.yaw = k * 0.5;
+      });
+      hold();
+      const kicked = litter.moved.size;
+      t.riding = true;
+      s.place(20, 640, 2);
+      s.vel.set(-6, 0, 13);
+      hold('KeyW', 'KeyA');
+      run(6);
+      hold();
+      t.riding = false;
+      out.small = [before, kicked, litter.moved.size, [...litter.moved.values()].filter((b) => ground(b.pos.x, b.pos.z) - b.pos.y > 0.4).length];
+      return out;
+    });
+    const bad = (list, f) => list.filter((o) => !f(o)).map((o) => JSON.stringify(o));
+    const walk = bad(r.walk, (o) => !o.inside && o.sunk < 0.3);
+    say('nothing she walks into lets her through', !walk.length, `${r.walk.length - walk.length}/${r.walk.length} ${walk.slice(0, 5).join(' ')}`);
+    say('and light things move', r.walk.filter((o) => o.went > 0.3).length > r.walk.length * 0.8, r.walk.map((o) => o.went).join(' '));
+    const sail = bad(r.sail, (o) => o.went > 1 && o.sunk < 0.4);
+    say('a hull sends them rolling', sail.length <= 2, `${r.sail.map((o) => o.went).join(' ')} ${sail.slice(0, 4).join(' ')}`);
+    say(
+      'they come to rest',
+      r.walk.concat(r.sail).filter((o) => !o.rest && o.v > 0.5).length <= 12,
+      JSON.stringify(
+        r.walk
+          .concat(r.sail)
+          .filter((o) => !o.rest)
+          .slice(0, 9),
+      ),
+    );
+    say('small finds are kicked aside', r.small[1] > r.small[0] && r.small[2] > r.small[1] + 3 && !r.small[3], r.small.join(' '));
   }
   if (part === 'sound') {
     const r = await page.evaluate(async () => {

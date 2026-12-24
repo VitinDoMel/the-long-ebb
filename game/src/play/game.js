@@ -5,6 +5,7 @@ import { HOME, LIGHTS, WONDERS, placeById } from '../places.js';
 import { PICKUP, TIDES, EDGE } from '../config.js';
 import { Homecoming, lastWord, Portrait } from './homecoming.js';
 import { Skiff } from './skiff.js';
+import { Talk, pagesOf } from './talk.js';
 import { Traveller } from './traveller.js';
 import { World } from '../world/world.js';
 import { BELLS } from '../characters/moon-bells.js';
@@ -19,13 +20,15 @@ import { pushOut } from './solids.js';
 import { clock } from '../world/atmosphere.js';
 import { lerp, wrapAngle } from '../kit/random.js';
 
+/** Aunt Bask: the errand first, then one thing worth knowing each time she is asked. */
 const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
-  'Sail across the wind, not into it. The white streaks show you where it blows, and the gusts run in lanes.',
-  'Every lamp you wake brings the water up. The low places go under first, and whatever is left in them stays there. So look before you light.',
-  'Moon bells follow the edge of the water, so nobody finds them twice in the same place. I rang all seven once, and the last one took me all the way home. I was lighter then.',
-  'From the top of any lamp you can see half the world. Use your glass. A turning flock of rays always has something under it.',
+  'Sail across the wind, not into it. The white streaks show you where it blows.',
+  'Every lamp brings the water up, and the low places go under first. Look before you light.',
+  'Moon bells follow the edge of the water. I rang all seven once, and the last one took me home.',
+  'From the top of any lamp you can see half the world. Use your glass.',
 ];
+const at = ({ x, y, z }) => ({ x, y, z });
 const n = new THREE.Vector3();
 const POINTS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
 /** "600 metres to the south-east" */
@@ -74,6 +77,9 @@ export class Game {
     this.route = new Route(s);
     this.chart = new Chart();
     this.steps = new FirstSteps(this.hud);
+    this.talk = new Talk(this.hud, this.sound);
+    this.traveller.loose = this.skiff.loose = this.world.loose;
+    this.traveller.company = () => this.company();
     this.fresh();
   }
   /** A new journey: Oona outside her door, the skiff at the ramp, the tide far out. */
@@ -216,6 +222,9 @@ export class Game {
     w.update(dt, this.time, this.camera.position, this.finale?.focus ?? on.pos, t.riding ? s : null);
     w.trails.behind(s, dt, w.wind, w.sea);
     w.trails.roll(s);
+    w.litter.stir(on.pos, t.riding ? 1.5 : 0.5);
+    const knock = Math.max(0, ...w.loose.knocks.splice(0));
+    if (knock) this.sound.knock(knock);
     w.keepsakes.update(this.time, j, w.sea);
     for (const one of w.folk.update(dt, this.time, on.pos, j, w.sea.level))
       this.hud.banner('Got out with wet boots', one.name, 'Nobody had said the sea was coming.', 3.6);
@@ -334,11 +343,24 @@ export class Game {
     }
     this.steps.update(dt, j, t, s, this.target, w.wind);
     w.wind.settle(dt, j.lit > 0);
-    const deed = this.deed();
+    this.talk.update(t.pos);
+    const deed = this.talk.on ? null : this.deed();
     this.hud.prompt('E', deed?.text);
-    if (deed && i.pressed('KeyE')) deed.run?.();
+    if (!i.pressed('KeyE')) return;
+    if (this.talk.on) this.talk.next();
+    else deed?.run?.();
   }
 
+  /** Everyone and everything upright that she cannot walk through though it moves: { pos, r, tall }. */
+  *company() {
+    const { skiff: s, world: w } = this,
+      p = this.traveller.pos;
+    yield { ...at(w.keepsakes.bask.position), r: 0.5, tall: 1.7 };
+    for (const { root } of w.folk.list) if (Math.abs(root.position.x - p.x) < 4) yield { ...at(root.position), r: 0.35, tall: 1.75 };
+    for (const k of w.keepsakes.list) if (k.group.visible && Math.abs(k.pos.x - p.x) < 4) yield { ...at(k.pos), r: 0.45, tall: 0.9 };
+    for (const along of [-1.5, 0, 1.5])
+      yield { x: s.pos.x + Math.cos(s.heading) * along, y: s.pos.y, z: s.pos.z + Math.sin(s.heading) * along, r: 0.75, tall: 1.2 };
+  }
   /** The one thing E would do right here. */
   deed() {
     const w = this.world,
@@ -363,24 +385,10 @@ export class Game {
         ? { text: `Wake ${l.place === HOME ? 'the Mother Lamp' : l.place.name} with ${j.cost} lumens${price}`, run: () => this.lightLamp(l) }
         : { text: `${l.place.name} needs ${j.cost - j.lumens} more lumens` };
     }
-    if (w.keepsakes.bask.position.distanceTo(p) < 4)
-      return {
-        text: 'Talk to Aunt Bask',
-        run: () => {
-          this.hud.letter(
-            'Aunt Bask',
-            'Keeper of Lantern Head',
-            j.done ? 'Listen to that. Eleven years, and it still knows the tune.' : BASK[j.told++ % BASK.length],
-            '',
-            12,
-          );
-          this.sound.play('page');
-        },
-      };
-    const one = w.folk.near(p),
+    const one = this.listener(p),
       boat = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
-    if (one && !(boat < 6.5 && (j.folk[one.id] || boat < one.root.position.distanceTo(p))))
-      return { text: j.folk[one.id] ? `Talk to ${one.name}` : `Warn ${one.name}`, run: () => this.warn(one) };
+    if (one && !(boat < 6.5 && (!one.warns || boat < one.pos.distanceTo(p))))
+      return { text: `${one.warns ? 'Warn' : 'Talk to'} ${one.name}`, run: () => this.speak(one) };
     if (boat < 6.5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
     return null;
   }
@@ -405,25 +413,41 @@ export class Game {
     t.vel.copy(s.vel).multiplyScalar(0.4);
     this.aim(this.target); // lay the lights again from where her feet are
   }
-  /** Tell someone the sea is coming back: they pay in lamp oil and a mark on the chart. */
-  warn(one) {
+  /** Whoever is near enough to talk to and has something new to say: { id, name, trade, pos, says, warns }. */
+  listener(p) {
     const j = this.journey,
-      first = !j.folk[one.id];
-    this.sound.play(first ? 'found' : 'page');
-    if (first) {
+      { bask } = this.world.keepsakes,
+      one = this.world.folk.near(p);
+    if (bask.position.distanceTo(p) < 4 && this.talk.fresh('bask')) {
+      const says = j.done ? 'Listen to that. Eleven years, and it still knows the tune.' : BASK[j.said.bask ?? 0];
+      if (says) return { id: 'bask', name: 'Aunt Bask', trade: 'Keeper of Lantern Head', pos: bask.position, says };
+    }
+    if (!one || !this.talk.fresh(one.id)) return null;
+    const warns = !j.folk[one.id],
+      says = warns ? one.warned : one.away ? ['Go on, I am packing.'][j.said[one.id] ?? 0] : one.home[j.said[`${one.id} at home`] ?? 0];
+    return says ? { id: one.id, name: one.name, trade: one.trade, pos: one.root.position, says, warns, one } : null;
+  }
+  /** Hear them out. The first word to someone on the sea floor is the warning: they pay in lamp oil and a mark on the chart. */
+  speak({ warns, one, says, ...who }) {
+    const j = this.journey;
+    if (warns) {
+      this.sound.play('found');
       j.folk[one.id] = 'warned';
       j.lumens++;
       j.gathered++;
       j.places[one.shows].known = true;
-      j.save();
+    } else {
+      const k = one && !one.away ? `${who.id} at home` : who.id;
+      j.said[k] = (j.said[k] ?? 0) + 1;
     }
-    this.hud.letter(
-      one.name,
-      one.trade,
-      first ? one.warned : one.away ? 'Go on, I am packing.' : one.home,
-      first ? `One lumen, and a mark on your chart. Warned ${j.warned} of 6` : '',
-      12,
-    );
+    j.save();
+    this.talk.begin(who, pagesOf(says), warns ? `One lumen, and a mark on your chart. Warned ${j.warned} of 6` : '');
+  }
+  /** Esc: end the conversation, or put away a letter. Returns whether there was one. */
+  putAway() {
+    if (!this.talk.on) return this.hud.dismiss();
+    this.talk.end();
+    return true;
   }
   /** Take the keepsake a wonder has been holding. */
   openBox(place) {

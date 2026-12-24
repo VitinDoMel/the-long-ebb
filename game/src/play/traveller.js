@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { WALK } from '../config.js';
 import { floorAt, pushOut } from './solids.js';
+import { ceilingAt, pushShapes, topAt } from './shapes.js';
 import { groundNormal } from '../world/terrain.js';
 import { ease, wrapAngle, clamp } from '../kit/random.js';
 
 const nudge = { x: 0, z: 0 },
-  normal = new THREE.Vector3();
+  normal = new THREE.Vector3(),
+  CHEST = [WALK.stepUp + WALK.radius, WALK.height - WALK.radius]; // where walls are felt: whatever is lower gets stepped on
 
 export class Traveller {
   /** model: the figure that acts out what happens here. */
@@ -25,13 +27,31 @@ export class Traveller {
     this.walked = 0;
     this.cloak = 1;
     this.events = [];
+    this.company = () => []; // people, boxes and the skiff: { x, y, z, r, tall }
+    this.loose = null;
     this.raft = () => -1e9; // the height of anything moving she can stand on, at (x, z)
   }
   /** The highest thing she can stand on at (x, z) without a jump. */
   footing(x, z) {
     const y = this.pos.y,
       raft = this.raft(x, z);
-    return Math.max(floorAt(x, z, y, WALK.stepUp), raft <= y + WALK.stepUp ? raft : -1e9);
+    return Math.max(
+      floorAt(x, z, y, WALK.stepUp),
+      topAt(x, z, y + WALK.stepUp, y - 1) ?? -1e9,
+      this.loose?.topAt(x, z, y + WALK.stepUp) ?? -1e9,
+      raft <= y + WALK.stepUp ? raft : -1e9,
+    );
+  }
+  /** Give way to a wall: out of it, and no longer going into it. */
+  yieldTo({ x, z }) {
+    const v = this.vel,
+      n = Math.hypot(x, z) || 1,
+      into = (v.x * x + v.z * z) / n;
+    this.pos.x += x;
+    this.pos.z += z;
+    if (into >= 0) return;
+    v.x -= (into * x) / n;
+    v.z -= (into * z) / n;
   }
   place(x, z, heading = this.heading) {
     this.pos.set(x, floorAt(x, z, 1e4, 0), z);
@@ -111,16 +131,20 @@ export class Traveller {
 
     const ox = p.x,
       oz = p.z;
-    p.x += v.x * dt;
-    p.z += v.z * dt;
-    if (pushOut(p, WALK.radius, p.y, p.y + WALK.height, nudge)) {
-      p.x += nudge.x;
-      p.z += nudge.z;
-      const n = Math.hypot(nudge.x, nudge.z) || 1,
-        into = (v.x * nudge.x + v.z * nudge.z) / n;
-      if (into < 0) {
-        v.x -= (into * nudge.x) / n;
-        v.z -= (into * nudge.z) / n;
+    // no stride longer than she is wide, or a railing could pass between two of them
+    const strides = Math.ceil((Math.hypot(v.x, v.z) * dt) / 0.3) || 1;
+    for (let k = 0; k < strides; k++) {
+      p.x += (v.x * dt) / strides;
+      p.z += (v.z * dt) / strides;
+      if (this.loose?.shove(this, WALK.radius, p.y, p.y + WALK.height, 1, nudge)) this.yieldTo(nudge);
+      if (pushOut(p, WALK.radius, p.y, p.y + WALK.height, nudge)) this.yieldTo(nudge);
+      if (pushShapes(p, WALK.radius, CHEST, nudge)) this.yieldTo(nudge);
+      for (const o of this.company()) {
+        const dx = p.x - o.x,
+          dz = p.z - o.z,
+          d = Math.hypot(dx, dz) || 1e-3,
+          deep = o.r + WALK.radius - d;
+        if (deep > 0 && p.y < o.y + o.tall && p.y + WALK.height > o.y) this.yieldTo({ x: (dx / d) * deep, z: (dz / d) * deep });
       }
     }
     let floor = this.footing(p.x, p.z);
@@ -144,6 +168,12 @@ export class Traveller {
       v.x += normal.x * 9 * dt;
       v.z += normal.z * 9 * dt;
       floor = floorAt(p.x, p.z, p.y, WALK.stepUp);
+    }
+    const under = v.y > 0 ? ceilingAt(p.x, p.z, p.y + 0.9, p.y + WALK.height + v.y * dt) : null;
+    if (under !== null) {
+      v.y = 0;
+      p.y = Math.min(p.y, under - WALK.height);
+      this.events.push('knock');
     }
     p.y += v.y * dt;
     if (p.y <= floor || (this.grounded && v.y <= 0 && p.y - floor < 0.45)) {

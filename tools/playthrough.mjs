@@ -16,6 +16,7 @@ export default async ({ page, open, snap }) => {
     const note = (m) => window.log.push(`${(g.journey.time / 60).toFixed(1)} min  ${m}`);
     const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     const step = () => advance(DT);
+    const spot = (p) => [p.x, p.y, p.z].map((v) => v.toFixed(1)).join(' ');
     window.sailTo = (goal, stop = 24, limit = 200) => {
       const s = g.skiff;
       let t = 0,
@@ -66,13 +67,22 @@ export default async ({ page, open, snap }) => {
       clear();
       return { arrived: flat(s.pos, goal) <= stop + 8, t };
     };
+    let still = 0,
+      tries = 0,
+      aside = 0;
     window.walk = (x, z, near = 0.7, limit = 60, run = true) => {
       const t = g.traveller;
       let c = 0;
       key('ShiftLeft', run);
       while (Math.hypot(t.pos.x - x, t.pos.z - z) > near && c < limit) {
-        g.rig.yaw = Math.atan2(z - t.pos.z, x - t.pos.x);
+        g.rig.yaw = Math.atan2(z - t.pos.z, x - t.pos.x) + ((aside -= DT) > 0 ? (tries % 4 < 2 ? 1.4 : -1.4) : 0);
         key('KeyW', true);
+        // what stops a walk is jumped, a railing or a crate; what cannot be jumped is gone round
+        if ((still = Math.hypot(t.vel.x, t.vel.z) < 1.2 ? still + DT : 0) > 0.4) {
+          still = 0;
+          if (++tries % 2) input.fresh.add('Space');
+          else aside = 0.6 + (tries % 7) * 0.25;
+        }
         step();
         c += DT;
       }
@@ -102,7 +112,7 @@ export default async ({ page, open, snap }) => {
     };
     window.box = (id) => {
       const k = g.world.keepsakes.list.find((q) => q.place.id === id);
-      if (!board()) return note('could not board');
+      if (!board()) return note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}`);
       if (k.place.up) sailTo({ x: window.gang[0][0], z: window.gang[0][1], name: 'gangway', id: 'mark', kind: 'mark' }, 7);
       else sailTo(k.place, 34);
       use();
@@ -121,7 +131,7 @@ export default async ({ page, open, snap }) => {
       window.wantFuel = true;
       while (g.journey.lumens < n && guard++ < 30) {
         if (!board()) {
-          note('could not board');
+          note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}`);
           break;
         }
         const l = g.world.lumens.list.filter((q) => !q.taken && !q.skip).sort((a, b) => flat(a, g.skiff.pos) - flat(b, g.skiff.pos))[0];
@@ -138,7 +148,7 @@ export default async ({ page, open, snap }) => {
     window.lamp = (id) => {
       const l = g.world.lighthouses.list.find((q) => q.place.id === id),
         p = l.place;
-      if (!board()) note('could not board');
+      if (!board()) note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}`);
       const r = sailTo(p, 22);
       note(`reached ${p.name} by skiff: ${r.arrived} in ${r.t.toFixed(0)} s`);
       use();
@@ -158,11 +168,13 @@ export default async ({ page, open, snap }) => {
       let climb = 0,
         ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
       const t0 = g.journey.time;
-      while (t.pos.y < l.top - 0.25 && climb++ < 900) {
+      while (t.pos.y < l.top - 0.25 && climb++ < 260) {
         ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x) + 0.3;
         walk(...at(ang, mid), 0.55, 1.2);
       }
-      note(`climbed to ${t.pos.y.toFixed(1)} of ${l.top.toFixed(1)} in ${(g.journey.time - t0).toFixed(0)} s: ${g.deed()?.text}`);
+      note(
+        `climbed to ${t.pos.y.toFixed(1)} of ${l.top.toFixed(1)} in ${(g.journey.time - t0).toFixed(0)} s at ${(t.pos.x - p.x).toFixed(1)},${(t.pos.z - p.z).toFixed(1)}: ${g.deed()?.text}`,
+      );
       use();
       note(`${p.name} lit: ${g.journey.places[id].lit}; lumens left ${g.journey.lumens}`);
       wait(9);

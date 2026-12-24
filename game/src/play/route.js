@@ -175,7 +175,7 @@ export class Route {
   roundTo({ x, z, gate }) {
     const wide = gate.reach + 4.5;
     while (this.points.length > 1 && Math.hypot(this.points.at(-1).x - x, this.points.at(-1).z - z) < wide + 1) this.points.pop();
-    const last = this.points.at(-1),
+    const last = this.points.at(-1) ?? { x: x + Math.cos(gate.angle), z: z + Math.sin(gate.angle) }, // plotted from its very foot
       from = Math.atan2(last.z - z, last.x - x),
       swing = wrapAngle(gate.angle - 0.45 - from),
       steps = Math.max(1, Math.ceil((Math.abs(swing) * wide) / 3.5));

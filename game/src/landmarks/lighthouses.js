@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Forge } from '../kit/forge.js';
 import { LIGHTS, HOME } from '../places.js';
 import { addPost, addStair, addDeck, addBlock } from '../play/solids.js';
+import { addShape } from '../play/shapes.js';
 import { groundHeight } from '../world/terrain.js';
+import { wrapAngle } from '../kit/random.js';
 import { air } from '../world/atmosphere.js';
 
 const TAU = Math.PI * 2,
@@ -29,7 +31,7 @@ function beamMaterial() {
   });
 }
 
-function towerBody(f, light, R, H) {
+function towerBody(f, light, R, H, gate) {
   const ink = '#' + light.ink.toString(16).padStart(6, '0');
   const bands = Math.round(H / 5.2);
   if (light.style === 1) {
@@ -49,13 +51,14 @@ function towerBody(f, light, R, H) {
     }
     for (let i = 0; i < bands; i += 3) f.tube(ink, 0, (i + 0.5) * (H / bands), 0, R * 1.02, R * 1.0, H / bands, 14);
   } else if (light.style === 2) {
-    // a hut on stilts of iron
+    // a hut on stilts of iron, hooped together clear of the stair
+    const hoop = R + STAIR + 0.6;
     f.tube(ink, 0, 0, 0, R, R * 0.92, H, 8);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU + 0.4;
-      f.beam(IRON, [Math.cos(a) * 15, 0, Math.sin(a) * 15], [Math.cos(a) * (R + 0.2), H * 0.72, Math.sin(a) * (R + 0.2)], 0.55, 0.4, 5);
+      f.beam(IRON, [Math.cos(a) * 15, 0, Math.sin(a) * 15], [Math.cos(a) * hoop, H * 0.72, Math.sin(a) * hoop], 0.55, 0.4, 5);
     }
-    for (let k = 1; k < 4; k++) f.ring(IRON, 0, H * 0.72 * (k / 4), 0, 15 - (15 - R) * (k / 4), 0.22, Math.PI / 2, 0, 0, TAU, 8);
+    for (let k = 1; k < 5; k++) f.ring(IRON, 0, H * 0.72 * (k / 4), 0, 15 - (15 - hoop) * (k / 4), 0.22, Math.PI / 2, 0, 0, TAU, 8);
     for (let k = 0; k < bands; k += 2) f.tube(CREAM, 0, k * (H / bands) + 1.5, 0, R * 1.02, R * 1.02, 1.3, 8);
   } else if (light.style === 3) {
     // a tooth of rock the tower was carved out of, with the offcuts left standing round it
@@ -64,9 +67,11 @@ function towerBody(f, light, R, H) {
     for (let k = 0; k < bands; k++) f.tube(k < cut ? rock[k % 3] : k % 2 ? CREAM : ink, 0, k * (H / bands), 0, R, R, H / bands, k < cut ? 7 : 12);
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7 + 0.35,
-        d = R + 8.5 + f.random() * 5,
-        h = 5 + f.random() * 11;
-      f.tube(rock[i % 3], Math.cos(a) * d, -2, Math.sin(a) * d, 3 + f.random() * 1.6, 0.5, h, 6, Math.sin(a) * 0.12, i, -Math.cos(a) * 0.12);
+        d = R + 10.5 + f.random() * 4.5,
+        h = 5 + f.random() * 11,
+        wide = 2.6 + f.random() * 1.4;
+      if (Math.abs(wrapAngle(a - gate)) < 0.45) continue; // the way in
+      f.tube(rock[i % 3], Math.cos(a) * d, -2, Math.sin(a) * d, wide, 0.5, h, 6, Math.sin(a) * 0.12, i, -Math.cos(a) * 0.12);
     }
   } else if (light.style === 4) {
     // stacked drums, narrower as they climb, like a guttered candle
@@ -273,7 +278,7 @@ export class Lighthouses {
       end = a0 + levels * TAU,
       gap = 0.36 * TAU;
     f.tube(STONE, 0, -3, 0, R + STAIR + 1.6, R + STAIR + 0.7, 3.12, 16);
-    towerBody(f, place, R, H - 0.06); // its cap just under the gallery boards
+    towerBody(f, place, R, H - 0.06, a0 - 0.14); // its cap just under the gallery boards
     windingStair(f, R, H, a0);
     lampRoom(f, R, H, end - gap, gap, place.style);
     const foot = a0 - 0.14;
@@ -292,6 +297,7 @@ export class Lighthouses {
     const group = f.group();
     group.position.set(place.x, y, place.z);
     scene.add(group);
+    addShape(group);
     addPost(place.x, place.z, R, y - 5, y + H);
     addPost(place.x, place.z, 2.4, y + H, y + H + 5);
     addStair(place.x, place.z, R, R + STAIR, y, y + H, PITCH, a0);
@@ -342,6 +348,7 @@ export class Lighthouses {
     const group = f.group();
     group.position.set(HOME.x, y, HOME.z);
     scene.add(group);
+    addShape(group);
     addPost(HOME.x, HOME.z, 12.2, y - 5, y + 4);
     addPost(HOME.x, HOME.z, 8.7, y, y + H + 0.15); // the wall stands back from the edge, so that the ramp runs level on to the roof
     addDeck(HOME.x, HOME.z, 9.4, y + H + 0.15, 0, 0);

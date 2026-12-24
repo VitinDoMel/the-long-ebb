@@ -40,7 +40,7 @@ html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--i
 #sail u i { display: block; height: 100%; background: var(--brass); border-radius: 1rem; }
 #prompt { position: absolute; left: 50%; bottom: 5.6rem; transform: translateX(-50%); padding: .5rem 1.1rem; background: var(--paper); font: 700 1.4rem var(--sc); white-space: nowrap; box-shadow: 0 .3rem 1rem rgba(40,20,50,.35); opacity: 0; transition: opacity .2s; }
 #prompt.on { opacity: 1; }
-#prompt kbd, #controls kbd, #pause kbd { display: inline-block; min-width: 1.7em; text-align: center; padding: 0 .35em; margin-right: .4em; background: var(--ink); color: var(--paper); border-radius: .3em; font: inherit; }
+#prompt kbd, #controls kbd, #pause kbd, #letter kbd { display: inline-block; min-width: 1.7em; text-align: center; padding: 0 .35em; margin-right: .4em; background: var(--ink); color: var(--paper); border-radius: .3em; font: inherit; }
 #hint { position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); width: 26rem; text-align: center; color: #fff; font: 500 1.25rem/1.25 var(--sans); text-shadow: 0 0 .5rem var(--ink), 0 .1rem .25rem var(--ink); opacity: 0; transition: opacity .5s; }
 #hint.on { opacity: 1; }
 #glassnote { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); text-align: center; color: #fff; font: 700 1.6rem/1.2 var(--sc); text-shadow: 0 0 .5rem var(--ink); white-space: pre-line; }
@@ -54,6 +54,8 @@ html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--i
 #letter h2 { font: 700 2rem/1.05 var(--sc); }
 #letter p { font: italic 500 1.32rem/1.35 var(--serif); margin: .5rem 0 .6rem; }
 #letter em { font: 500 1.05rem var(--sans); opacity: .75; }
+#letter div { margin-top: .8rem; font: 700 1.15rem var(--sc); }
+#letter kbd:nth-of-type(2) { margin-left: 1.4rem; }
 #chart { position: fixed; inset: 0; display: flex; justify-content: center; gap: 1.4rem; padding: 1rem; background: #40294a radial-gradient(circle at 36% 45%, #a4605a, #4a2c4c 70%); }
 #sheet { height: 100%; aspect-ratio: 1; border: .3rem solid var(--brass); outline: .16rem solid var(--ink); box-shadow: 0 1rem 3rem rgba(20,10,30,.55); cursor: crosshair; }
 #legend { width: 27rem; background: var(--paper); padding: 1.3rem 1.5rem; display: flex; flex-direction: column; box-shadow: 0 1rem 3rem rgba(20,10,30,.45); overflow: hidden; }

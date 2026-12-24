@@ -53,13 +53,22 @@ export class Hud {
     this.quiet();
     this.banner(small, big, line, hold);
   }
-  letter(small, title, body, foot, hold = 11) {
+  /** `go` names what E does to a conversation; without it the letter fades by itself. */
+  letter(small, title, body, foot, hold = 11, go = '') {
     $('#letter small').textContent = small;
     $('#letter h2').textContent = title;
     $('#letter p').textContent = body;
     $('#letter em').textContent = foot;
+    $('#letter div').innerHTML = `${go && `<kbd>E</kbd>${go}`}<kbd>Esc</kbd>${go ? 'Leave' : 'Put away'}`;
     this.show('#letter', true);
     this.letterFor = hold;
+  }
+  /** Put the letter away now. Returns whether there was one. */
+  dismiss() {
+    const open = this.letterFor > 0;
+    this.letterFor = 0;
+    this.show('#letter', false);
+    return open;
   }
   hint(text, hold = 7) {
     this.set('#hint', text);
@@ -76,7 +85,7 @@ export class Hud {
     this.bannerFor = 0;
     $('#banner').classList.remove('on');
     $('#hint').classList.remove('on');
-    this.show('#letter', false);
+    this.dismiss();
   }
   tick(dt) {
     if (this.bannerFor > 0) {

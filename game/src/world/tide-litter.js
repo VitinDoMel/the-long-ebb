@@ -138,8 +138,16 @@ const chance = (i, j, k) => {
   return s - Math.floor(s);
 };
 
+/** What a foot or a hull sends flying, and how it lies; coral stays rooted and gravel stays put. */
+const KICKED = { scallop: 'flat', starfish: 'flat', driftwood: 'flat', whelk: 'shell', urchin: 'shell' },
+  MOVED = 260; // finds out of their place that are remembered
+const square = (i, j) => (i + 4096) * 8192 + j + 4096;
+
 export class TideLitter {
-  constructor(scene) {
+  constructor(scene, loose) {
+    this.loose = loose;
+    this.slots = new Map(); // square of sand -> where its find is drawn
+    this.moved = new Map(); // square of sand -> the body its find has become
     this.piles = Object.fromEntries(
       NAMES.map((name) => {
         const mesh = new THREE.InstancedMesh(FINDS[name](), material, MOST);
@@ -158,14 +166,22 @@ export class TideLitter {
     this.at = { x: eye.x, z: eye.z };
     this.reach = reach;
     for (const name of NAMES) this.piles[name].count = 0;
+    this.slots.clear();
     const i0 = Math.floor(eye.x / CELL),
       j0 = Math.floor(eye.z / CELL),
       n = Math.ceil((REACH * reach) / CELL);
     for (let j = j0 - n; j <= j0 + n; j++) for (let i = i0 - n; i <= i0 + n; i++) this.dropAt(i, j, eye);
+    for (const body of this.moved.values()) {
+      const pile = this.piles[body.name],
+        near = Math.hypot(body.pos.x - eye.x, body.pos.z - eye.z) < REACH * reach && pile.count < MOST;
+      body.slot = near ? pile.count++ : -1;
+      if (near) pile.setMatrixAt(body.slot, body.last);
+    }
     for (const name of NAMES) this.piles[name].instanceMatrix.needsUpdate = true;
   }
   /** The same square of sand always holds the same find. */
   dropAt(i, j, eye) {
+    if (this.moved.has(square(i, j))) return;
     const x = (i + chance(i, j, 1)) * CELL,
       z = (j + chance(i, j, 2)) * CELL;
     if (Math.hypot(x - eye.x, z - eye.z) > REACH * this.reach) return;
@@ -176,11 +192,56 @@ export class TideLitter {
     groundNormal(x, z, up);
     if (up.y < 0.8) return;
     const mix = y > 1 ? MEADOW : reef > 0.22 ? REEF : drift > 0.18 ? BANK : FLAT,
-      pile = this.piles[mix[Math.floor(chance(i, j, 4) * mix.length)]];
+      name = mix[Math.floor(chance(i, j, 4) * mix.length)],
+      pile = this.piles[name];
     if (pile.count >= MOST) return;
     const s = 0.4 + chance(i, j, 5) ** 3 * 0.5;
     turn.setFromAxisAngle(Y, chance(i, j, 6) * TAU).premultiply(tilt.setFromUnitVectors(Y, up));
+    if (name in KICKED) this.slots.set(square(i, j), { name, index: pile.count });
     pile.setMatrixAt(pile.count++, place.compose(spot.set(x, y, z), turn, size.set(s, s, s)));
+  }
+  /** Whatever lies within r of someone passing comes loose. */
+  stir({ x, y, z }, r) {
+    const i0 = Math.floor(x / CELL),
+      j0 = Math.floor(z / CELL);
+    for (let j = j0 - 1; j <= j0 + 1; j++)
+      for (let i = i0 - 1; i <= i0 + 1; i++) {
+        const k = square(i, j),
+          slot = this.slots.get(k);
+        if (!slot) continue;
+        const pile = this.piles[slot.name];
+        pile.getMatrixAt(slot.index, place);
+        place.decompose(spot, turn, size);
+        if (Math.hypot(spot.x - x, spot.z - z) > r + size.x * 0.5 || Math.abs(spot.y - y) > 1.2) continue;
+        this.slots.delete(k);
+        this.moved.set(k, this.unmoor(slot, pile));
+        if (this.moved.size > MOVED) this.forget(this.moved.keys().next().value);
+      }
+  }
+  unmoor({ name, index }, pile) {
+    pile.geometry.computeBoundingSphere();
+    const { center, radius } = pile.geometry.boundingSphere,
+      s = size.x,
+      sink = center.clone().multiplyScalar(-s),
+      body = this.loose.add({
+        kind: KICKED[name],
+        pos: spot.clone().sub(sink.clone().applyQuaternion(turn)),
+        turn,
+        wide: Math.min(0.48, radius * 1.4 * s),
+        light: 1.6,
+        sink,
+        draw: (b, m) => {
+          b.last.copy(m).scale(size.set(s, s, s));
+          if (b.slot < 0) return;
+          pile.setMatrixAt(b.slot, b.last);
+          pile.instanceMatrix.needsUpdate = true;
+        },
+      });
+    return Object.assign(body, { name, slot: index, last: place.clone() });
+  }
+  forget(k) {
+    this.loose.remove(this.moved.get(k));
+    this.moved.delete(k);
   }
 }
 const Y = new THREE.Vector3(0, 1, 0),

@@ -1,4 +1,4 @@
-// What the people of Undertown left out in the street: the tram line, its cobbles, a handcart, a boat, crates and pots.
+// What the people of Undertown left out in the street: the tram line, its cobbles, a handcart, a boat and a bench.
 import { Forge } from '../kit/forge.js';
 
 const TAU = Math.PI * 2,
@@ -8,15 +8,6 @@ const TAU = Math.PI * 2,
   DARK = '#6b4a3d',
   CREAM = '#f0e2c4',
   STONES = ['#8f8aa0', '#7a7590', '#a39aa8', '#6f6a88'];
-
-/** What feet should stop at: x, z, radius, height. */
-export const IN_THE_WAY = [
-  [5.7, -10.4, 1.1, 1.1],
-  [-5.6, -15.6, 1.3, 0.9],
-  [-5.5, -9.4, 0.8, 1.2],
-  [6.6, -19.6, 0.8, 0.6],
-  [-6.2, 7, 1, 1.2],
-];
 
 const line = (z) => -1.5 + Math.sin(z * 0.045) * 1.1;
 /** Two rails down the middle of the street, on cobbles the sand has half taken back. */
@@ -79,33 +70,6 @@ function upturned(f) {
     .beam(WOOD, [1.35, 0.06, -1.4], [1.15, 0.1, 1.5], 0.05, 0.05, 5)
     .box(WOOD, 1.38, 0.07, -1.7, 0.24, 0.05, 0.7);
 }
-const crate = (f, x, y, z, s, turn) =>
-  f.at(x, y, z, 0, turn, 0, () => {
-    f.box(WOOD, 0, s / 2, 0, s, s, s);
-    for (const e of [-1, 1])
-      for (const v of [0.08, 0.92]) f.box(DARK, 0, s * v, (e * s) / 2, s * 1.04, 0.1, 0.05).box(DARK, (e * s) / 2, s * v, 0, 0.05, 0.1, s * 1.04);
-  });
-const pot = (f, x, y, z, turn) =>
-  f.at(x, y, z, 0, turn, 0, () => {
-    for (let k = 0; k < 4; k++) f.ring(DARK, 0, 0.02, -0.45 + k * 0.3, 0.36, 0.035, 0, 0, 0, Math.PI, 8);
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 4) * Math.PI;
-      f.beam(
-        '#d8c398',
-        [Math.cos(a) * 0.36, 0.02 + Math.sin(a) * 0.36, -0.48],
-        [Math.cos(a) * 0.36, 0.02 + Math.sin(a) * 0.36, 0.48],
-        0.022,
-        0.022,
-        4,
-      );
-    }
-  });
-const barrel = (f, x, z) =>
-  f
-    .tube(WOOD, x, 0, z, 0.36, 0.44, 0.5, 10)
-    .tube(WOOD, x, 0.5, z, 0.44, 0.36, 0.5, 10)
-    .tube(IRON, x, 0.2, z, 0.42, 0.43, 0.09, 10)
-    .tube(IRON, x, 0.72, z, 0.43, 0.41, 0.09, 10);
 
 /** Returns a forge to pour into the town's own; its ground is y = 0. */
 export function furnishStreet() {
@@ -114,17 +78,7 @@ export function furnishStreet() {
   tramway(f);
   f.at(5.7, 0, -10.4, 0, 0.5, 0, () => handcart(f));
   f.at(-5.6, 0, -15.6, 0, 0.35, 0, () => upturned(f));
-  crate(f, -5.7, 0, -9.6, 0.9, 0.3);
-  crate(f, -5.2, 0, -8.6, 0.62, -0.4);
-  crate(f, -5.75, 0.9, -9.55, 0.55, 0.8);
-  pot(f, -4.3, 0, -9.7, 0.7);
-  pot(f, -4.2, 0, -11, -0.3);
   f.box(WOOD, 6.6, 0.48, -19.6, 0.55, 0.09, 2.1).box(WOOD, 6.86, 0.86, -19.6, 0.08, 0.4, 2.1);
   for (const e of [-1, 1]) f.box(IRON, 6.6, 0.24, -19.6 + e * 0.85, 0.5, 0.48, 0.09);
-  barrel(f, -6.4, 6.6);
-  barrel(f, -5.8, 7.6);
-  crate(f, 6.4, 0, 4, 0.8, 0.5);
-  pot(f, 5.4, 0, 3.4, 1);
-  barrel(f, 6.5, -28.5);
   return f;
 }
