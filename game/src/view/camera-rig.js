@@ -36,7 +36,7 @@ export class CameraRig {
     this.pitch = clamp(this.pitch + dy * 0.002 * speed * (settings.invert ? -1 : 1), -0.75, 1.15);
   }
   /** How far back the eye can go from `over` her shoulder, seen from a little round or above. */
-  back(swing, rise, sea, over) {
+  back(swing, rise, sea, over, land = true) {
     const yaw = this.yaw + swing,
       pitch = clamp(this.pitch + rise, -0.75, 1.2),
       far = this.dist + GAP,
@@ -53,7 +53,7 @@ export class CameraRig {
       [0, -0.25],
     ])
       open = Math.min(open, this.sight.open(over, x * far - Math.sin(yaw) * s, y * far + u, z * far + Math.cos(yaw) * s));
-    for (let k = 1; k <= 8; k++) {
+    for (let k = 1; land && k <= 8; k++) {
       const d = (k / 8) * far;
       if (d > open * far) break;
       if (over.y + y * d < Math.max(groundHeight(over.x + x * d, over.z + z * d), sea.level) + 0.45) open = (k - 1) / 8;
@@ -84,8 +84,9 @@ export class CameraRig {
     this.was = (this.was ?? new THREE.Vector3()).copy(this.focus);
     this.drift.lerp(next.clampLength(0, 40), 1 - Math.exp(-8 * dt));
     next.copy(over).addScaledVector(this.drift, 0.35);
+    // rising ground only brings it nearer, low as it is: the horizon stays in the picture
     let way = WAYS[0];
-    if (this.back(0, 0, sea, next) < this.dist - 0.3) {
+    if (this.back(0, 0, sea, next, false) < this.dist - 0.3) {
       let best = -1e9;
       for (const w of WAYS) {
         const score =

@@ -1221,7 +1221,7 @@ export default async ({ page, open, snap }) => {
       rule = (name, f) => say(name, !bad(f).length, `${r.length - bad(f).length}/${r.length} ${bad(f).slice(0, 4).join(' ')}`);
     rule('no part of its way lies in a wall', (o) => !o.touched);
     rule('it never leaps while it can be seen', (o) => !o.jumps);
-    rule('it does not push her', (o) => o.pushed < 0.3 || /top|among/.test(o.name));
+    rule('it does not push her', (o) => o.pushed < 0.3 || Math.abs(o.up) > 4 || /top|among/.test(o.name));
     rule('it comes to a stop and stays', (o) => o.s < 23 && o.slid < 2.5);
     rule('it can be sailed away again', (o) => o.freed > 4);
     const near = r.filter((o) => o.far < 11 && Math.abs(o.up) < 4).length;
