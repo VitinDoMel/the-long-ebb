@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Journey } from './journey.js';
 import { HOME, LIGHTS, WONDERS, placeById } from '../places.js';
-import { PICKUP, TIDES, EDGE } from '../config.js';
+import { PICKUP, TIDES, EDGE, SHEET } from '../config.js';
 import { Surge } from './surge.js';
 import { Skiff } from './skiff.js';
 import { Traveller } from './traveller.js';
@@ -25,7 +25,7 @@ import { lerp, wrapAngle } from '../kit/random.js';
 /** Aunt Bask: the errand first, then one thing worth knowing each time she is asked. */
 const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
-  'Sail across the wind, not into it. The white streaks show you where it blows.',
+  'Sail across the wind, not into it, and keep a hand on the sheet: haul in as you turn up to the wind, let out as you turn away. A full sail cracks; a bad one flogs.',
   'Old Marrow is the next, if you ask me. North-east of this hill and a good way east of the stranded ferry, standing in a ring of whalebone. It used to hum.',
   'Every lamp brings the water up, and the low places go under first. The skiff will carry one thing from the deep between two lamps, no more. So choose.',
   'When the water goes out too fast and the bell tolls, it is coming back higher. Be up, or be aboard.',
@@ -58,6 +58,7 @@ export class Game {
     this.freeze = 0;
     this.stepClock = 0;
     this.saveClock = 0;
+    this.slack = this.trimmed = this.told = 0; // seconds of bad trim, times it was put right, times a hint was given
     this.stumped = 0; // seconds beside a machine that is getting nowhere
   }
   *build() {
@@ -300,6 +301,21 @@ export class Game {
     this.atEdge = out;
   }
 
+  /** Whoever has not found the sheet yet is told, when the sail has flogged or strained for a while. */
+  minding(dt, sailing) {
+    const s = this.skiff;
+    this.slack = sailing && s.byHand && s.fit < 0.45 ? this.slack + dt : 0;
+    if (this.slack < 2.5 || this.trimmed > 1 || this.told > 2) return;
+    this.told++;
+    this.slack = -25;
+    const flogs = s.trim > s.bestTrim(this.world.wind);
+    this.hud.hint(
+      flogs
+        ? 'The sail flogs: haul it in with Z, or the wheel, until it cracks full.'
+        : 'The sail is strained flat: let it out with X, or the wheel, until it cracks full.',
+      8,
+    );
+  }
   /** What the player's keys do this step, on foot or at the helm. */
   act(dt) {
     const i = this.input,
@@ -309,10 +325,14 @@ export class Game {
       j = this.journey;
     this.aiming = i.aim || i.down('KeyQ');
     this.rig.look(i.dx, i.dy, this.aiming ? 0.3 : 1);
-    if (i.wheel) this.rig.zoom = Math.min(1.9, Math.max(0.6, this.rig.zoom + i.wheel * 0.1));
+    // aboard, the wheel is the sheet; with Shift, or on foot, it moves the eye
+    const wheel = t.riding && s.byHand && !i.down('ShiftLeft', 'ShiftRight');
+    if (i.wheel && !wheel) this.rig.zoom = Math.min(1.9, Math.max(0.6, this.rig.zoom + i.wheel * 0.1));
     const f = i.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']),
       r = i.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-    if (t.riding) s.update(dt, { steer: r, sheet: f > 0, brake: f < 0, hop: i.pressed('Space') }, w.wind, w.sea);
+    const trim = i.axis(['KeyZ'], ['KeyX']) * SHEET.haul * dt - (wheel ? i.wheel * SHEET.notch : 0);
+    if (t.riding) this.minding(dt, f > 0);
+    if (t.riding) s.update(dt, { steer: r, sheet: f > 0, trim, brake: f < 0, hop: i.pressed('Space') }, w.wind, w.sea);
     else {
       const c = Math.cos(this.rig.yaw),
         k = Math.sin(this.rig.yaw),
@@ -841,6 +861,10 @@ export class Game {
   feel(e, on) {
     const p = on.pos;
     this.sound.play(e);
+    if (e === 'full') {
+      this.trimmed++;
+      this.hud.gleam();
+    }
     if (e === 'land' || e === 'bump') {
       this.rig.shake = Math.max(this.rig.shake, e === 'bump' ? 1 : 0.35);
       this.world.trails.burst(p.x, p.y + 0.2, p.z, on === this.skiff ? 14 : 5, on === this.skiff ? 5 : 2, on === this.skiff ? 1.1 : 0.4, 0);

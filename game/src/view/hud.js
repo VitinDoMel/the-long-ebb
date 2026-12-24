@@ -100,13 +100,8 @@ export class Hud {
     this.show('#tally', j.kept + j.warned > 0);
     this.set('#tally', `<i></i>${j.kept} of 11 keepsakes<b></b>${j.warned} of 6 warned`);
     this.set('#lumens', `<i></i>${j.lumens}${j.done ? '' : `<small>/ ${j.cost}</small>`}`);
-    const pull = v.skiff.fill;
-    this.set(
-      '#sail',
-      v.riding
-        ? `<b>${Math.round(v.skiff.speed * 1.94)}</b> knots<br>${v.point}<u><i style="width:${Math.round(clamp(pull / 1.5, 0, 1) * 100)}%"></i></u>`
-        : '',
-    );
+    this.show('#sail', v.riding);
+    if (v.riding) this.sail(v);
     this.set(
       '#course',
       v.route.target ? `${v.route.target.name}<br><span>${(v.route.left() / 1000).toFixed(1)} km by this course</span>` : (v.target?.name ?? ''),
@@ -114,6 +109,32 @@ export class Hud {
     $('#windvane').style.transform = `rotate(${v.wind.angle}rad)`;
     this.compass(v);
     this.gauge(v);
+  }
+  /** Speed, pull and, when the sail is in the player's hands, a dial: the hull from above, its wind, its boom, and where the boom should be. */
+  sail({ skiff: s, wind, point }) {
+    const best = s.bestTrim(wind),
+      off = wrapAngle(wind.angle - s.heading),
+      deg = (r) => (r * 180) / Math.PI,
+      lee = Math.sin(off) >= 0 ? -1 : 1, // the dial's boom hangs aft; to starboard is against the clock
+      full = s.fit > 0.9;
+    this.set(
+      '#sail p',
+      `<b>${Math.round(s.speed * 1.94)}</b> knots<br>${point}${s.byHand && !full ? `<br>${s.trim > best ? '<kbd>Z</kbd> haul in' : '<kbd>X</kbd> let out'}` : ''}`,
+    );
+    $('#sail u i').style.width = `${Math.round(clamp(s.fill / 1.5, 0, 1) * 100)}%`;
+    this.show('#dial', s.byHand);
+    if (!s.byHand) return;
+    $('#dial').classList.toggle('full', full);
+    $('#dial .wind').setAttribute('transform', `rotate(${deg(off).toFixed(1)})`);
+    $('#dial .best').setAttribute('transform', `rotate(${(lee * deg(best)).toFixed(1)})`);
+    $('#dial .boom').setAttribute('transform', `rotate(${deg(s.boom * -1).toFixed(1)})`);
+  }
+  /** The sail has just cracked full. */
+  gleam() {
+    const d = $('#dial');
+    d.classList.remove('gleam');
+    void d.getBoundingClientRect(); // so that it can start over
+    d.classList.add('gleam');
   }
   compass(v) {
     const c = $('#compass'),

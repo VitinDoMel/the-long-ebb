@@ -68,6 +68,7 @@ const underSail = (game, { x, z, heading, yaw, pitch = 0.14, zoom = 1, wind, aim
       r.idle = 0;
       r.yaw = yaw;
       r.pitch = pitch;
+      g.skiff.trim = g.skiff.bestTrim(g.world.wind);
     },
     done() {
       mark(g, aim);

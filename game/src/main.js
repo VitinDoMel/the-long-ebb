@@ -1,12 +1,12 @@
 // The Long Ebb. A sea has drained away; you walk and sail its floor, and every lighthouse you wake brings the water up a step.
 // So the map is played twice: what lies low is worth reaching before you light, and what lies high is reached by boat after.
 //
-//   play/        the rules: game.js (what each key does, lamps and tides), journey.js (progress and saving), skiff.js (sailing),
+//   play/        the rules: game.js (what each key does, lamps and tides), journey.js (progress and saving), skiff.js (sailing, sheet in hand),
 //                traveller.js (running, swimming, gliding), route.js (the lit course, whose lights sing once a lamp burns),
 //                lumens.js, keepsakes.js, homecoming.js (the end)
 //   characters/  who lives here: old-tenement.js (a walking crab with a house on it), wayfarers.js (six people to warn before the
 //                tide), moon-bells.js (a stair of jellyfish that follows the shore; ring them all and one carries you to the next
-//                lamp), whales.js, sky-rays.js, and Oona herself
+//                lamp), whales.js, sky-rays.js, and Oona herself with the wing.js she hangs from
 //   world/       the floor and what grows on it, the sea, wind lanes, warm vents, sky, light and air
 //   landmarks/   seven lighthouses, ten wonders, the village on the hill
 //   view/        camera, HUD, the menu and what it sets, the chart that inks itself as you explore, sound, bloom and colour, quality steps
@@ -114,6 +114,7 @@ function apply(name) {
   if (name in sound.levels) sound.mix({ [name]: v });
   else if (name === 'quality') quality.choose(v);
   else if (name === 'size') document.documentElement.style.setProperty('--size', v);
+  else if (name === 'sail') game.skiff.byHand = v;
   else if (name === 'full') fullScreen(v);
 }
 /** In full screen the browser is asked to leave Esc to the game. */
@@ -226,7 +227,7 @@ async function boot() {
   quality = new Quality(renderer, post, game.world, resize);
   if (query.has('quality')) quality.set(Number(query.get('quality')));
   else if (settings.quality >= 0) quality.choose(settings.quality);
-  for (const name of ['size', ...Object.keys(sound.levels)]) apply(name);
+  for (const name of ['size', 'sail', ...Object.keys(sound.levels)]) apply(name);
   window.longEbb = { game, advance, present, hud, sound, input, renderer, quality, openChart: setChart };
   if (shot) {
     $('#title').hidden = true;

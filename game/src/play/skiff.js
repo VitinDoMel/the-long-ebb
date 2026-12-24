@@ -1,6 +1,6 @@
 // The skiff: a wheeled sailboat. Rolls over the dry sea on the wind, leans, hops dunes, and floats once the water is back.
 import * as THREE from 'three';
-import { SAIL } from '../config.js';
+import { SAIL, SHEET } from '../config.js';
 import { Forge } from '../kit/forge.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
 import { floorAt, pushOut } from './solids.js';
@@ -132,6 +132,11 @@ export class Skiff {
     this.skirt = { side: 0, left: 0 }; // which way it is going round a wall, and for how much longer
     this.lean = 0;
     this.boom = 0;
+    this.byHand = true; // whoever sails her trims the sail; otherwise it trims itself
+    this.trim = 0.75; // how far the sheet lets the boom out
+    this.fit = 1; // 0 flogging or strained .. 1 drawing full
+    this.lost = false; // it has been out of trim since it last drew full
+    this.flog = 0;
     this.belly = 0.6;
     this.grounded = true;
     this.afloat = false;
@@ -244,7 +249,39 @@ export class Skiff {
     this.airTime = 0;
     this.skirt = { side: 0, left: 0 };
   }
-  /** Helm: steer -1..1, sheet (sail out), brake, hop. */
+  /** Where the boom should stand: hard in when beating, square out before the wind. */
+  bestTrim(wind) {
+    const off = Math.abs(wrapAngle(wind.angle - this.heading));
+    return clamp(1.35 - off * 0.42, SHEET.in, SHEET.out);
+  }
+  /** Haul in (below 0) or let out by `turn` radians, and see how well the sail draws there. */
+  sheetHome(dt, turn, wind, sailing) {
+    const best = this.bestTrim(wind);
+    if (!this.byHand) {
+      this.trim = ease(this.trim, best, 3, dt);
+      this.fit = 1;
+      return 1;
+    }
+    this.trim = clamp(this.trim + turn, SHEET.in, SHEET.out);
+    // close to right, and left alone, it settles: small turns of the helm need no hand on the sheet
+    if (!turn && Math.abs(best - this.trim) < SHEET.snug * 1.6) this.trim = ease(this.trim, best, 1.6, dt);
+    const miss = clamp((Math.abs(best - this.trim) - SHEET.snug) / (SHEET.lost - SHEET.snug), 0, 1);
+    this.fit = 1 - miss * miss * (3 - 2 * miss);
+    if (this.fit < 0.6) this.lost = true;
+    else if (this.lost && this.fit > 0.93 && sailing) {
+      this.lost = false;
+      this.belly *= 1.5;
+      this.events.push('full');
+    }
+    // let out too far it flogs, and is heard
+    this.flog += sailing && this.trim > best ? dt * (1 - this.fit) * 9 : 0;
+    if (this.flog > 1) {
+      this.flog = 0;
+      this.events.push('flog');
+    }
+    return SHEET.slack + (SHEET.best - SHEET.slack) * this.fit;
+  }
+  /** Helm: steer -1..1, sheet (sail out), trim (radians hauled in or let out), brake, hop. */
   update(dt, helm, wind, sea) {
     const p = this.pos,
       v = this.vel,
@@ -256,7 +293,7 @@ export class Skiff {
     let along = v.x * fx + v.z * fz,
       side = -v.x * fz + v.z * fx;
     const gust = wind.gust(p.x, p.z) * wind.strength,
-      drive = wind.drive(this.heading);
+      drive = wind.drive(this.heading) * this.sheetHome(dt, helm.trim ?? 0, wind, helm.sheet);
     this.fill = ease(this.fill, helm.sheet ? drive * gust : 0, 2.6, dt);
     const top = Math.max(
       SAIL.push * (1 + this.song * 0.6),
@@ -408,12 +445,12 @@ export class Skiff {
     this.lean = ease(this.lean, clamp(this.spin * this.speed * 0.012 + Math.sin(off) * this.fill * 0.13, -0.3, 0.3), 5, dt);
     this.body.rotation.z = -this.lean + Math.sin(time * 21) * 0.003 * Math.min(1, this.speed / 12);
     this.body.rotation.x = clamp(this.grounded ? 0 : this.vel.y * 0.012, -0.2, 0.2);
-    // the boom swings out to leeward; eased further as the wind comes aft
-    const out = clamp(Math.abs(off) < 0.3 ? 1.25 : 1.35 - Math.abs(off) * 0.42, 0.12, 1.25);
-    this.boom = ease(this.boom, side * (this.crew ? out : 0.18), 3, dt);
-    this.rig.rotation.y = this.boom;
-    const flap = Math.sin(time * 17) * 0.09 * (this.crew ? clamp(0.7 - this.fill, 0, 1) : 0.45);
-    this.belly = ease(this.belly, side * (0.18 + this.fill * 0.78), 3, dt);
+    // the boom swings to leeward, as far as the sheet lets it; the sail flogs when that is too far, and lies flat when it is not enough
+    const slack = this.crew && this.trim > this.bestTrim(wind) ? 1 - this.fit : 0;
+    this.boom = ease(this.boom, side * (this.crew ? this.trim : 0.18), 6, dt);
+    this.rig.rotation.y = this.boom + Math.sin(time * 13) * slack * 0.07;
+    const flap = Math.sin(time * 17) * (0.09 * (this.crew ? clamp(0.7 - this.fill, 0, 1) : 0.45) + slack * 0.26);
+    this.belly = ease(this.belly, side * (0.18 + this.fill * 0.78) * (0.25 + this.fit * 0.75), 3, dt);
     this.main.userData.fill(this.belly, flap);
     this.jib.userData.fill(this.belly * 0.62, flap * 0.7);
     this.pennant.rotation.y = -wind.angle - Math.PI / 2 + Math.PI + this.heading + Math.PI / 2 + Math.sin(time * 8) * 0.14;

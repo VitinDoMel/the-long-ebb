@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=rays|glider|ram|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=rays|sail|glider|ram|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -604,6 +604,116 @@ export default async ({ page, open, snap }) => {
       r.folding > 8 && !r.left.wing && !r.left.straps && r.left.tilt < 0.01,
       `${r.folding} frames ${JSON.stringify(r.left)}`,
     );
+  }
+  if (part === 'sail') {
+    // the sheet in the player's hands: two keys or the wheel, what a good trim is worth, and that a bad one leaves nobody stuck
+    const r = await page.evaluate(() => {
+      const g = longEbb.game,
+        s = g.skiff,
+        w = g.world.wind,
+        out = { events: [], hints: [] };
+      window.handsOff = true;
+      s.company = () => [];
+      const feel = g.feel.bind(g),
+        hint = g.hud.hint.bind(g.hud);
+      g.feel = (e, on) => (on === s && out.events.push(e), feel(e, on));
+      g.hud.hint = (text, long) => (out.hints.push(text), hint(text, long));
+      /** Sail one bearing off the wind for some seconds; the mean pull and speed of the second half. */
+      const leg = (off, { byHand = true, trim, robot = false, keys = ['KeyW'], seconds = 9 } = {}) => {
+        s.byHand = byHand;
+        window.handsOff = !robot;
+        w.time = 40;
+        s.place(-60, 640, w.angle + off);
+        s.fill = 0;
+        if (trim !== undefined) s.trim = trim;
+        g.traveller.riding = true;
+        let far = 0;
+        run(seconds, (t) => {
+          hold(...keys);
+          s.heading = w.angle + off;
+          s.pos.x = -60;
+          s.pos.z = 640;
+          s.song = 0;
+          if (t > seconds / 2) far += s.speed / (seconds * 30);
+        });
+        return far;
+      };
+      out.legs = [0.2, 0.9, 1.6, 2.3].map((off) => ({
+        off,
+        self: leg(off, { byHand: false }),
+        good: leg(off, { robot: true }),
+        tight: leg(off, { trim: 0.12 }),
+        wide: leg(off, { trim: 1.25 }),
+      }));
+      // each key moves the boom its own way, and the wheel does too, without moving the eye
+      const by = (keys, wheel, seconds = 0.3) => {
+        leg(1.6, { trim: 0.9, seconds: 0.1 });
+        const was = s.trim,
+          zoom = g.rig.zoom;
+        run(seconds, (t) => {
+          hold('KeyW', ...keys);
+          if (t === 0) longEbb.input.wheel = wheel;
+        });
+        return [s.trim - was, g.rig.zoom - zoom];
+      };
+      out.in = by(['KeyZ'], 0)[0];
+      out.let = by(['KeyX'], 0)[0];
+      out.wheelIn = by([], 1);
+      out.wheelOut = by([], -1);
+      out.shift = by(['ShiftLeft'], 1);
+      // flogging, then hauled to the mark: it cracks full, once
+      out.events.length = 0;
+      g.trimmed = g.told = g.slack = 0;
+      out.hints.length = 0;
+      leg(1.6, { trim: 1.25, seconds: 4 });
+      out.flogs = out.events.filter((e) => e === 'flog').length;
+      out.told = [...out.hints];
+      out.events.length = 0;
+      window.handsOff = false;
+      run(3, () => {
+        hold('KeyW');
+        s.heading = w.angle + 1.6;
+      });
+      out.full = out.events.filter((e) => e === 'full').length;
+      longEbb.present();
+      out.dial = { shown: !document.querySelector('#dial').hidden, full: document.querySelector('#dial').classList.contains('full') };
+      s.byHand = false;
+      run(0.2);
+      longEbb.present();
+      out.selfDial = !document.querySelector('#dial').hidden;
+      // let go of the sheet and the helm wanders: a small turn needs no hand on it
+      leg(1.6, { robot: true, seconds: 3 });
+      window.handsOff = true;
+      run(4, (t) => {
+        hold('KeyW');
+        s.heading = w.angle + 1.6 - t * 0.08;
+      });
+      out.kept = s.fit;
+      return out;
+    });
+    for (const l of r.legs) {
+      const n = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, +v.toFixed(1)]));
+      say(`${n.off} off the wind: trimmed well by hand beats the sail that trims itself`, l.good > l.self * 1.04, JSON.stringify(n));
+      say(
+        `${n.off} off the wind: trimmed badly it still sails, slower`,
+        Math.min(l.tight, l.wide) > 8.5 && Math.min(l.tight, l.wide) < l.self * 0.85,
+      );
+    }
+    say('Z hauls in, X lets out', r.in < -0.2 && r.let > 0.2, `${r.in.toFixed(2)} ${r.let.toFixed(2)}`);
+    say(
+      'the wheel does the same and leaves the eye alone',
+      r.wheelIn[0] < -0.05 && r.wheelOut[0] > 0.05 && r.wheelIn[1] === 0,
+      JSON.stringify([r.wheelIn, r.wheelOut]),
+    );
+    say('Shift and wheel move the eye and leave the sheet', Math.abs(r.shift[0]) < 0.05 && r.shift[1] > 0.05, JSON.stringify(r.shift));
+    say(
+      'a sail let out too far flogs, and she is told what to do',
+      r.flogs > 5 && r.told.length === 1 && /haul it in/.test(r.told[0]),
+      `${r.flogs} ${r.told}`,
+    );
+    say('hauled to the mark it cracks full, once', r.full === 1, String(r.full));
+    say('the dial says so, and is gone when the sail trims itself', r.dial.shown && r.dial.full && !r.selfDial, JSON.stringify(r.dial));
+    say('small turns of the helm need no hand on the sheet', r.kept > 0.9, r.kept.toFixed(2));
   }
   if (part === 'rays') {
     // the flying things fly each for itself: both ways round, at their own paces, clear of the ground, the walls and her

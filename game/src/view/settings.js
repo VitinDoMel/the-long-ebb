@@ -8,6 +8,7 @@ export const settings = {
   ambience: 1,
   mouse: 1, // how far the view turns for the same stroke
   invert: false,
+  sail: true, // trimmed by hand; false: it trims itself
   quality: -1, // a step of quality.js, or -1: as good as the machine keeps up with
   size: 1, // of everything written on the screen
   full: false, // asked for again each time the game goes on

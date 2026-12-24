@@ -74,7 +74,14 @@ export default async ({ page, open, snap }) => {
   // the rest, all by keyboard
   await read(() => document.querySelector('#opt-mouse').focus());
   for (let k = 0; k < 4; k++) await press('ArrowRight');
-  await press('ArrowDown', 'Enter', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight');
+  await press('ArrowDown', 'Enter', 'ArrowDown');
+  const byHand = () => page.evaluate(() => longEbb.game.skiff.byHand);
+  const handSail = await byHand();
+  await press('Enter');
+  const ownSail = await byHand();
+  await press('Enter');
+  say('the sail is trimmed by hand, or trims itself', handSail && !ownSail && (await byHand()));
+  await press('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight');
   const big = await read(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
   await everywhere('the options in large writing');
   await press('ArrowLeft');

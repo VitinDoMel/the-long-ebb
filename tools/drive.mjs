@@ -61,6 +61,22 @@ const open = async (query = '') => {
   ]);
   if (!(await page.evaluate(() => Element.prototype.requestPointerLock.forTests === true && !document.pointerLockElement)))
     throw new Error('pointer lock is not switched off: stopping before any click');
+  // the robots sail by hand, with the player's own two keys, unless SAIL=auto lets the sail trim itself
+  await page.evaluate((auto) => {
+    const { skiff, traveller } = longEbb.game,
+      { held } = longEbb.input,
+      advance = longEbb.advance;
+    if (auto) skiff.byHand = false;
+    longEbb.advance = (dt) => {
+      if (traveller.riding && skiff.byHand && !window.handsOff) {
+        const miss = skiff.trim - skiff.bestTrim(longEbb.game.world.wind);
+        held.delete('KeyZ');
+        held.delete('KeyX');
+        if (Math.abs(miss) > 0.12) held.add(miss > 0 ? 'KeyZ' : 'KeyX');
+      }
+      return advance(dt);
+    };
+  }, process.env.SAIL === 'auto');
   console.log('loaded', query, Date.now() - t, 'ms');
 };
 const snap = (name, options = {}) => page.screenshot({ path: `.shots/${name}.png`, ...options });

@@ -3,8 +3,9 @@ import { settings, keep } from './settings.js';
 import { clamp } from '../kit/random.js';
 
 const KEYS = [
-  ['W A S D', 'walk, or trim the sail and steer'],
-  ['Mouse', 'look around'],
+  ['W A S D', 'walk, or set the sail and steer'],
+  ['Z X, Wheel', 'aboard: haul the sail in, let it out'],
+  ['Mouse', 'look around; Shift and wheel, nearer or farther'],
   ['Shift', 'run'],
   ['Space', 'jump; hold in the air to glide; hop the skiff'],
   ['E', 'board, light, take, talk'],
@@ -25,6 +26,14 @@ const ROWS = [
   { id: 'ambience', name: 'Wind and sea', least: 0, most: 1 },
   { id: 'mouse', name: 'Mouse speed', least: 0.2, most: 2.5 },
   { id: 'invert', name: 'Invert up and down', choices: onOff },
+  {
+    id: 'sail',
+    name: 'Sail',
+    choices: [
+      [true, 'By hand: faster, well trimmed'],
+      [false, 'Trims itself'],
+    ],
+  },
   {
     id: 'quality',
     name: 'Picture',

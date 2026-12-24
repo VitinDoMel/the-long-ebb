@@ -16,7 +16,15 @@
   <div id="mini"><canvas id="minimap" width="440" height="440"></canvas><i id="windvane"></i><b id="minikey">M</b></div>
   <div id="course"></div>
   <aside id="tide"><canvas id="gauge" width="176" height="560"></canvas></aside>
-  <div id="purse"><div id="lumens"></div><div id="sail"></div></div>
+  <div id="purse"><div id="lumens"></div><div id="sail" hidden>
+    <svg id="dial" viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle r="47"/><path class="hull" d="M0 -34C11 -20 11 8 8 26H-8C-11 8 -11 -20 0 -34Z"/>
+      <path class="best" d="M-6.7 42.5A43 43 0 0 0 6.7 42.5L5.2 32.6A33 33 0 0 1 -5.2 32.6Z"/>
+      <path class="wind" d="M0 26l-7 13h4v9h6v-9h4z"/>
+      <g class="boom"><path d="M0 0V37"/></g><circle class="mast" r="3.5"/>
+    </svg>
+    <p></p><u><i></i></u>
+  </div></div>
   <div id="prompt"></div><div id="hint"></div><div id="glassnote"></div>
 </div>
 <div id="banner"><small></small><strong></strong><p></p></div>

@@ -28,5 +28,7 @@ export const WALK = {
   maxSlope: 0.86,
 };
 export const SAIL = { top: 31, push: 11.5, accel: 9.5, brake: 17, drag: 0.16, grip: 4.2, turn: 1.55, gravity: 21, hop: 7.2, maxSlope: 0.72 };
+/** The sheet, in radians the boom stands off the hull. Trimmed by hand the sail draws anywhere from `slack` to `best` of what it gives when it trims itself. */
+export const SHEET = { in: 0.12, out: 1.25, haul: 0.95, notch: 0.09, slack: 0.5, best: 1.14, snug: 0.09, lost: 0.7 };
 export const PICKUP = { foot: 3.2, skiff: 8.5 };
 export const DAY_SECONDS = 900;

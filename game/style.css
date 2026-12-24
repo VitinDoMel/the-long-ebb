@@ -37,6 +37,20 @@ html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--i
 #sail { font: 700 1.25rem/1.25 var(--sc); margin-top: .3rem; }
 #sail b { font-size: 1.9rem; }
 #sail u { display: block; width: 12rem; height: .55rem; margin: .3rem 0 0 auto; background: rgba(51,41,74,.55); border-radius: 1rem; overflow: hidden; text-decoration: none; }
+#dial { float: left; width: 5.6rem; height: 5.6rem; margin: .1rem .9rem 0 0; overflow: visible; }
+#dial circle { fill: rgba(51,41,74,.6); stroke: var(--paper); stroke-width: 2; }
+#dial .hull { fill: rgba(248,236,208,.25); stroke: var(--paper); stroke-width: 1.5; }
+#dial .wind { fill: #8fe3ea; }
+#dial .best { fill: var(--brass); opacity: .75; }
+#dial .boom path { stroke: var(--red); stroke-width: 6; stroke-linecap: round; }
+#dial .mast { fill: var(--paper); stroke: none; }
+#dial.full .best { fill: #ffe08a; opacity: 1; }
+#dial.full .boom path { stroke: #fff6dc; }
+#dial.gleam { animation: gleam .6s ease-out; }
+@keyframes gleam { 30% { transform: scale(1.16); filter: drop-shadow(0 0 .8rem #ffd27a); } }
+#sail { min-width: 19rem; }
+#sail p { min-height: 4.6rem; }
+#sail kbd { display: inline-block; min-width: 1.5em; text-align: center; background: var(--paper); color: var(--ink); border-radius: .3em; font: inherit; text-shadow: none; }
 #sail u i { display: block; height: 100%; background: var(--brass); border-radius: 1rem; }
 #prompt { position: absolute; left: 50%; bottom: 5.6rem; transform: translateX(-50%); padding: .5rem 1.1rem; background: var(--paper); font: 700 1.4rem var(--sc); white-space: nowrap; box-shadow: 0 .3rem 1rem rgba(40,20,50,.35); opacity: 0; transition: opacity .2s; }
 #prompt.on { opacity: 1; }
