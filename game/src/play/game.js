@@ -9,7 +9,7 @@ import { CameraRig, orbitShot } from '../view/camera-rig.js';
 import { Spyglass } from './spyglass.js';
 import { Route } from './route.js';
 import { FirstSteps } from './first-steps.js';
-import { Homecoming, lastWord, outline } from './homecoming.js';
+import { Homecoming, lastWord, Portrait } from './homecoming.js';
 import { World } from '../world/world.js';
 import { Chart } from '../view/chart.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
@@ -73,7 +73,7 @@ export class Game {
     if (j.done) {
       const bones = placeById('grandmother');
       this.world.whales.gather(bones.x, bones.z);
-      outline(this.world.scene, bones);
+      new Portrait(this.world.scene, bones);
     }
     this.chart.paint(TIDES[j.step], j.step);
     const e = saved.extra;
@@ -81,8 +81,7 @@ export class Game {
       this.traveller.place(e.at[0], e.at[1]);
       this.skiff.place(e.skiff[0], e.skiff[1], e.skiff[2]);
       for (const [x, z, r] of e.seen) {
-        this.chart.stamp(x, z, r);
-        this.chart.stamps.push([x, z, r]);
+        this.chart.uncover(x, z, r);
       }
       for (const i of e.taken) if (this.world.lumens.list[i]) this.world.lumens.list[i].taken = true;
       clock.hour = e.hour;
@@ -99,7 +98,7 @@ export class Game {
     return {
       at: [t.pos.x, t.pos.z],
       skiff: [s.pos.x, s.pos.z, s.heading],
-      seen: this.chart.stamps.slice(-900),
+      seen: this.chart.stamps,
       taken: this.world.lumens.list.filter((l) => l.taken).map((l) => l.id),
       hour: clock.hour,
       walked: t.walked,

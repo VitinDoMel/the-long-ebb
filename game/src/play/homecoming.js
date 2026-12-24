@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TIDES } from '../config.js';
 import { HOME, WONDERS, placeById } from '../places.js';
 import { groundHeight } from '../world/terrain.js';
-import { clock } from '../world/atmosphere.js';
+import { clock, glowMaterial } from '../world/atmosphere.js';
 import { Forge } from '../kit/forge.js';
 import { clamp, lerp, smoothstep } from '../kit/random.js';
 
@@ -24,25 +24,95 @@ const drift = (from, to, look, fov, seconds) => {
   };
 };
 
-/** Grandmother drawn in small lights on the water above her bones: spine, ribs and tail. */
-export function outline(scene, bones) {
-  const f = new Forge(212),
-    spine = (t) => [Math.sin(t * 2.6) * 9, -38 + t * 96];
-  f.on('glow', () => {
-    const light = (x, z, size) => f.ball(size > 0.5 ? '#fff1c0' : '#9ff0e6', x, 0, z, size, size * 0.8, size, 1);
-    for (let i = 0; i <= 24; i++) light(...spine(i / 24), 0.72);
-    for (let i = 0; i < 9; i++) {
-      const [x, z] = spine(0.04 + i * 0.068),
-        wide = 16 * Math.sin(0.5 + i * 0.29);
-      for (const s of [-1, 1]) for (const k of [0.36, 0.7, 1]) light(x + s * wide * k, z + k * k * 5, 0.46);
-    }
-    const [x, z] = spine(1);
-    for (const s of [-1, 1]) for (let k = 1; k < 5; k++) light(x + s * k * 3.1, z + 2 + k * 1.7, 0.6);
-  });
-  const group = f.group(false);
-  group.position.set(bones.x, TIDES.at(-1) + 0.5, bones.z);
-  scene.add(group);
-  return group;
+/** Grandmother as she was, seen from the side, head to the left: [along, up] in half-lengths of her body. */
+const LINES = [
+  [
+    [-0.96, 0],
+    [-0.92, 0.17],
+    [-0.78, 0.31],
+    [-0.52, 0.4],
+    [-0.2, 0.4],
+    [0.1, 0.33],
+    [0.32, 0.25],
+    [0.4, 0.33],
+    [0.47, 0.2],
+    [0.66, 0.16],
+    [0.82, 0.27],
+    [0.74, 0.5],
+    [0.91, 0.42],
+    [1.08, 0.5],
+    [0.98, 0.26],
+    [0.84, 0.06],
+    [0.58, -0.08],
+    [0.26, -0.2],
+    [-0.1, -0.28],
+    [-0.45, -0.28],
+    [-0.75, -0.19],
+    [-0.92, -0.09],
+    [-0.96, 0],
+  ],
+  [
+    [-0.93, -0.02],
+    [-0.78, -0.04],
+    [-0.64, 0.04],
+  ],
+  [
+    [-0.42, -0.06],
+    [-0.32, -0.3],
+    [-0.14, -0.42],
+    [-0.22, -0.2],
+    [-0.24, -0.06],
+  ],
+  [
+    [-0.7, 0.42],
+    [-0.7, 0.56],
+    [-0.8, 0.66],
+    [-0.9, 0.6],
+  ],
+  [
+    [-0.7, 0.56],
+    [-0.6, 0.66],
+    [-0.5, 0.6],
+  ],
+];
+const LONG = 47, // metres from her middle to her nose
+  TALL = 60, // stretched away from the camera, which looks along the water
+  APART = 2.3;
+
+/** Grandmother drawn in lights on the water above her bones. `draw(k)` shows the first part of the drawing, 0 to 1. */
+export class Portrait {
+  constructor(scene, bones) {
+    const spots = [];
+    LINES.forEach((line, n) => {
+      let left = 0;
+      for (let i = 0; i + 1 < line.length; i++) {
+        const [a, b] = [line[i], line[i + 1]].map(([u, v]) => [-v * TALL + 4, -u * LONG]),
+          far = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        for (; left < far; left += APART) spots.push([lerp(a[0], b[0], left / far), lerp(a[1], b[1], left / far), n ? 0.55 : 0.62, n > 2]);
+        left -= far;
+      }
+    });
+    spots.push([-0.12 * TALL + 4, 0.62 * LONG, 1.15, false]); // her eye
+    const ball = new Forge(212).on('glow', (f) => f.ball('#ffffff', 0, 0, 0, 1, 0.8, 1, 1)).geometry('glow'),
+      at = new THREE.Object3D(),
+      gold = new THREE.Color('#ffe7a6'),
+      foam = new THREE.Color('#9ff0e6');
+    this.mesh = new THREE.InstancedMesh(ball, glowMaterial, spots.length);
+    this.mesh.frustumCulled = false;
+    spots.forEach(([x, z, size, spray], i) => {
+      at.position.set(x, 0, z);
+      at.scale.setScalar(size);
+      at.updateMatrix();
+      this.mesh.setMatrixAt(i, at.matrix);
+      this.mesh.setColorAt(i, spray ? foam : gold);
+    });
+    this.all = spots.length;
+    this.mesh.position.set(bones.x, TIDES.at(-1) + 0.5, bones.z);
+    scene.add(this.mesh);
+  }
+  draw(k) {
+    this.mesh.count = Math.round(this.all * clamp(k, 0, 1));
+  }
 }
 
 export class Homecoming {
@@ -59,6 +129,7 @@ export class Homecoming {
       { at: 0, play: () => this.lamp() },
       { at: 7, play: () => this.neighbours() },
       { at: 13.5, play: () => this.whales() },
+      { at: 17.4, play: () => this.why() },
     ];
     this.length = 26;
     this.update(0);
@@ -67,11 +138,9 @@ export class Homecoming {
   update(dt) {
     this.time += dt;
     if (this.time < 7) clock.hour = (this.hour + this.wait * smoothstep(0, 1, this.time / 6.5)) % 24;
-    if (this.lights) {
-      // they rise off the bones and settle on the swell
-      const sea = this.game.world.sea,
-        k = smoothstep(0, 4, this.time - 13.5);
-      this.lights.position.y = lerp(sea.level - 14, sea.level + 0.5 + Math.sin(this.time) * 0.15, k);
+    if (this.portrait) {
+      this.portrait.mesh.position.y = this.game.world.sea.level + 0.5 + Math.sin(this.time) * 0.15;
+      this.portrait.draw((this.time - 15.5) / 5.5);
     }
     while (this.next < this.scenes.length && this.time >= this.scenes[this.next].at) this.scenes[this.next++].play();
     const over = this.time >= this.length || (this.time > 1.5 && this.game.input.pressed('Space', 'Enter'));
@@ -84,10 +153,12 @@ export class Homecoming {
       bones = placeById('grandmother');
     world.hearth = 0;
     if (this.time < 7) clock.hour = SUNSET;
-    if (!this.lights) {
+    if (!this.portrait) {
       world.whales.gather(bones.x, bones.z);
-      outline(world.scene, bones);
+      this.portrait = new Portrait(world.scene, bones);
     }
+    this.portrait.draw(1);
+    if (this.time < this.length) this.game.sound.hush();
   }
   lamp() {
     const { hud, sound, rig } = this.game,
@@ -104,8 +175,8 @@ export class Homecoming {
       spot = (r, side, up) => [HOME.x + c * r - s * side, ground + up, HOME.z + s * r + c * side];
     this.focus = new THREE.Vector3(...spot(35.5, 0, -0.4));
     world.hearth = 17;
-    world.folk.gather((side) => spot(33 - Math.abs(side) * 0.5, side, 0), GREEN);
-    rig.scene = drift(spot(47, -5, 2.2), spot(41.5, 1.5, 1.7), spot(28, 0, 3.2), 44, 7);
+    world.folk.gather((side, out) => spot(33 + out, side, 0), GREEN);
+    rig.scene = drift(spot(48, -4.5, 2.2), spot(43.6, 0.8, 1.8), spot(28, 0.5, 3.2), 47, 7);
     const told = journey.warned;
     hud.caption(
       'On the hill, by the door',
@@ -125,10 +196,14 @@ export class Homecoming {
     this.focus = new THREE.Vector3(bones.x, level, bones.z);
     world.hearth = 0;
     world.whales.gather(bones.x, bones.z);
-    this.lights = outline(world.scene, bones);
+    this.portrait = new Portrait(world.scene, bones);
+    this.portrait.draw(0);
     sound.play('whale');
-    rig.scene = drift([bones.x + 84, level + 9, bones.z - 40], [bones.x + 74, level + 27, bones.z - 18], [bones.x, level + 3, bones.z + 4], 58, 13);
-    hud.caption('Eleven years late', 'They came back for her', 'Grandmother lies just below, and she is not alone any more.', 7);
+    rig.scene = drift([bones.x + 80, level + 6, bones.z - 34], [bones.x + 72, level + 36, bones.z - 2], [bones.x - 4, level + 4, bones.z + 2], 60, 9);
+    hud.quiet(); // the first leap needs no words
+  }
+  why() {
+    this.game.hud.caption('Eleven years late', 'They came back for her', 'Grandmother lies just below, and she is not alone any more.', 5.4);
   }
 }
 

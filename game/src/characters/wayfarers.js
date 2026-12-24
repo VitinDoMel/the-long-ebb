@@ -5,10 +5,14 @@ import { HOME, placeById } from '../places.js';
 import { groundHeight } from '../world/terrain.js';
 import { ease, wrapAngle } from '../kit/random.js';
 
-/** at: metres from the place they keep. shows: the place they put on your chart. */
+/**
+ * at: metres from the place they keep. shows: the place they put on your chart.
+ * hill: where and how they stand for the homecoming: metres along the row and towards the sea, lamp arm, and how much they bounce.
+ */
 export const FOLK = [
   {
     id: 'tam',
+    hill: { side: -0.7, out: 1.3, turn: 0.1, tall: 1.03, lift: 1.15, swing: 0.3, pace: 6, hop: 0.12 },
     name: 'Tam Oddy',
     trade: 'Lamplighter of Undertown',
     by: 'undertown',
@@ -23,6 +27,7 @@ export const FOLK = [
   },
   {
     id: 'quill',
+    hill: { side: -3.7, out: -0.2, turn: -0.35, tall: 0.95, lift: 0.3, swing: 0.1, pace: 1.6 },
     name: 'Sister Quill',
     trade: 'Counter of Pearls',
     by: 'pearls',
@@ -37,6 +42,7 @@ export const FOLK = [
   },
   {
     id: 'bray',
+    hill: { side: 3.1, out: -0.9, turn: 0.05, tall: 1.1, lift: 1.15, swing: 0.02, pace: 1 },
     name: 'Captain Bray',
     trade: 'Waiting for the Minnow',
     by: 'minnow',
@@ -50,6 +56,7 @@ export const FOLK = [
   },
   {
     id: 'pell',
+    hill: { side: 0.95, out: 0.5, turn: -0.5, tall: 0.98, lift: 0.8, swing: 0.32, pace: 4.4, hop: 0.05 },
     name: 'Pell',
     trade: 'Tuner of the Choir',
     by: 'choir',
@@ -64,6 +71,7 @@ export const FOLK = [
   },
   {
     id: 'hob',
+    hill: { side: -5, out: 0.7, turn: 0.75, tall: 0.88, lift: 0.45, swing: 0.12, pace: 2.2 },
     name: 'Old Hob',
     trade: 'Carver of Kelpwood',
     by: 'kelpwood',
@@ -77,6 +85,7 @@ export const FOLK = [
   },
   {
     id: 'ines',
+    hill: { side: 5.2, out: 1.1, turn: 0.5, tall: 1, lift: 1.3, swing: 0.16, pace: 3.2, up: 0.62 },
     name: 'Ines',
     trade: 'Lookout on the Ladder',
     by: 'boats',
@@ -134,11 +143,14 @@ export class Wayfarers {
       const root = new THREE.Group(),
         arm = lampArm(person);
       arm.position.set(0.25, 1.34, 0);
-      root.add(dressed(person, 160 + i), arm);
+      const body = new THREE.Group();
+      body.add(dressed(person, 160 + i), arm);
+      root.add(body);
       scene.add(root);
       return {
         ...person,
         root,
+        body,
         arm,
         camp: { x, z },
         porch: { x: HOME.x + Math.cos(bearing) * 24, z: HOME.z + Math.sin(bearing) * 24 },
@@ -152,14 +164,24 @@ export class Wayfarers {
     one.root.position.set(spot.x, groundHeight(spot.x, spot.z), spot.z);
     one.away = spot === one.camp;
   }
-  /** All of them side by side, waving. `spot(side)` gives [x, y, z] so many metres along the row; `bearing` is where they look. */
+  /** All of them out on the grass, each in their own way. `spot(side, out)` gives [x, y, z]; `bearing` is where the sea is. */
   gather(spot, bearing) {
     this.waving = true;
-    this.list.forEach((one, i) => {
-      const [x, , z] = spot((i - 2.5) * 1.75);
+    for (const one of this.list) {
+      const { side, out, turn, up = 0 } = one.hill,
+        [x, , z] = spot(side, out);
       this.stand(one, { x, z });
-      one.turn = bearing;
-    });
+      one.turn = bearing + turn;
+      if (!up) continue;
+      const crate = new Forge(172)
+        .box('#9a6a48', 0, up / 2, 0, 0.95, up, 0.95)
+        .box('#6b4a3a', 0, up * 0.5, 0, 1, 0.1, 1)
+        .group();
+      crate.position.copy(one.root.position);
+      crate.rotation.y = 0.4;
+      one.root.parent.add(crate);
+      one.root.position.y += up;
+    }
   }
   /** Whoever is close enough to talk to. */
   near(p) {
@@ -184,13 +206,11 @@ export class Wayfarers {
       if (!one.root.visible) continue;
       if (far < 26 && !this.waving) one.turn += wrapAngle(Math.atan2(pos.z - at.z, pos.x - at.x) - one.turn) * (1 - Math.exp(-4 * dt));
       one.root.rotation.y = -one.turn - Math.PI / 2;
-      one.root.scale.y = 1 + Math.sin(time * 1.7 + at.x) * 0.008;
-      one.arm.rotation.x = ease(
-        one.arm.rotation.x,
-        this.waving || (far < 26 && far > 5) ? 0.75 + Math.sin(time * 5 + (this.waving ? at.x : 0)) * 0.28 : 0.1,
-        6,
-        dt,
-      );
+      const { tall, lift, swing, pace, hop = 0 } = one.hill;
+      one.root.scale.set(tall, tall * (1 + Math.sin(time * 1.7 + at.x) * 0.008), tall);
+      one.body.position.y = this.waving ? Math.abs(Math.sin(time * pace * 0.5)) * hop : 0;
+      const arm = this.waving ? lift + Math.sin(time * pace) * swing : far < 26 && far > 5 ? 0.75 + Math.sin(time * 5) * 0.28 : 0.1;
+      one.arm.rotation.x = ease(one.arm.rotation.x, arm, 6, dt);
     }
     return wet;
   }

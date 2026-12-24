@@ -6,6 +6,7 @@ import { clamp, ease, lerp, smoothstep } from '../kit/random.js';
 
 const SIDES = 14,
   EVERY = 15, // seconds between one whale's leaps
+  PACE = 0.17, // of the circle each second; the same for all, so they never run into each other
   LEAP = 3.4; // seconds in the air and out again
 /** Along the body, nose first: [z, half width, height of the back, depth of the belly]. */
 const BODY = [
@@ -55,9 +56,16 @@ function flukes() {
   return f.group();
 }
 
+/** A mother, her sister and a calf. turn: where on the circle they start; first: seconds to their first leap. */
+const POD = [
+  { size: 1.7, turn: -0.83, reach: 41, first: 1.4 },
+  { size: 1.3, turn: -1.64, reach: 51, first: 5 },
+  { size: 0.75, turn: -2.33, reach: 45, first: 8.2 },
+];
+
 export class Whales {
   constructor(scene) {
-    this.pod = [1.3, 1, 0.55].map((size, i) => {
+    this.pod = POD.map(({ size, turn, reach, first }) => {
       const root = new THREE.Group(),
         tail = flukes();
       tail.position.set(0, 0.2, 11.4);
@@ -66,7 +74,7 @@ export class Whales {
       root.rotation.order = 'YXZ';
       root.visible = false;
       scene.add(root);
-      return { root, tail, size, turn: i * 2.3, reach: 40 + i * 9, first: 2 + i * 2.6, depth: 0 };
+      return { root, tail, size, turn, reach, first, depth: 0 };
     });
     this.home = false; // true once the sea is back
     this.centre = { x: 0, z: 0 };
@@ -95,11 +103,11 @@ export class Whales {
   }
   swim(w, dt, level) {
     const at = w.root.position,
-      a = w.turn + this.clock * (7.5 / w.reach),
+      a = w.turn + this.clock * PACE,
       x = this.centre.x + Math.cos(a) * w.reach,
       z = this.centre.z + Math.sin(a) * w.reach;
     // where the water is thin they stay down
-    w.depth = ease(w.depth, level - groundHeight(x, z) > 10 ? 1 : 0, 1.4, dt);
+    w.depth = ease(w.depth, level - groundHeight(x, z) > 5 + w.size * 7 ? 1 : 0, 1.4, dt);
     w.root.visible = w.depth > 0.02;
     const since = (((this.clock - w.first) % EVERY) + EVERY) % EVERY,
       u = since / LEAP,

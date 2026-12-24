@@ -27,6 +27,7 @@ export class Chart {
     v.fillStyle = CLOTH;
     v.fillRect(0, 0, SEE, SEE);
     this.stamps = [];
+    this.seen = new Map(); // widest look taken from each 40 m square, so the list stops growing once the world is known
     this.last = null;
     this.level = null;
     this.dirty = true;
@@ -114,7 +115,15 @@ export class Chart {
   see(x, z, radius) {
     if (this.last && Math.hypot(x - this.last.x, z - this.last.z) < 28 && radius <= this.last.radius + 20) return;
     this.last = { x, z, radius };
-    this.stamps.push([Math.round(x), Math.round(z), Math.round(radius)]);
+    this.uncover(Math.round(x), Math.round(z), Math.round(radius));
+  }
+  /** Uncover a round patch, and remember it for the saved game. */
+  uncover(x, z, radius) {
+    const square = `${Math.floor(x / 40)},${Math.floor(z / 40)}`,
+      widest = this.seen.get(square) ?? 0;
+    if (radius <= widest + (widest ? 20 : 0)) return;
+    this.seen.set(square, radius);
+    this.stamps.push([x, z, radius]);
     this.stamp(x, z, radius);
   }
   stamp(x, z, radius) {
