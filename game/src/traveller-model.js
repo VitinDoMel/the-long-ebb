@@ -1,11 +1,13 @@
 // Oona, the lamp apprentice: teal oilskin, mustard sou'wester, a long red scarf that shows the wind. Posed by hand each frame.
 import * as THREE from 'three';
 import { Forge } from './forge.js';
-import { doubleMaterial, clothMaterial } from './atmosphere.js';
+import { clothMaterial } from './atmosphere.js';
+import { Scarf } from './scarf.js';
 import { ease } from './random.js';
 
 const COAT = '#1f7f86', COAT2 = '#176169', HAT = '#f0b23a', SKIN = '#c98a62', HAIR = '#5a2f2a', BOOT = '#6b3b33', PACK = '#f3e4c4', RED = '#e0432f';
 
+const knot = new THREE.Vector3(), back = new THREE.Vector3();
 const part = (seed, work) => { const f = new Forge(seed); f.shade = 0.035; work(f); return f.group(); };
 
 export class TravellerModel {
@@ -28,7 +30,7 @@ export class TravellerModel {
       f.ball(SKIN, 0, 0.12, -0.185, 0.03, 0.03, 0.035, 0);
       for (const s of [-1, 1]) f.ball('#2a1d2e', s * 0.07, 0.165, -0.165, 0.022, 0.032, 0.015, 1);
       f.at(0, 0.27, 0.02, 0.1, 0, 0, () => f.tube(HAT, 0, -0.02, 0, 0.35, 0.3, 0.045, 12).tube(HAT, 0, 0.02, 0, 0.215, 0.13, 0.17, 10).ball(HAT, 0, 0.19, 0, 0.13, 0.05, 0.13, 1).tube('#c98a24', 0, 0.02, 0, 0.222, 0.21, 0.05, 10).box(HAT, 0, -0.05, 0.3, 0.34, 0.035, 0.22, -0.45));
-      f.tube(RED, 0, -0.09, 0, 0.185, 0.16, 0.13, 9);
+      f.tube(RED, 0, -0.12, 0, 0.2, 0.215, 0.09, 12).tube('#c93626', 0, -0.04, 0.01, 0.215, 0.17, 0.09, 12).ball(RED, 0.07, -0.05, 0.18, 0.075, 0.07, 0.06, 1);
     }));
     const limb = (x, y, parent, ink, end, l0, l1, r) => {
       const a = new THREE.Group(), b = new THREE.Group();
@@ -55,18 +57,8 @@ export class TravellerModel {
     this.wing.children[0].material = clothMaterial;
     this.wing.position.set(0, 0.72, 0.1); this.torso.add(this.wing);
     scene.add(this.root);
-    this.makeScarf(scene);
+    this.wool = new Scarf(scene); this.scarf = this.wool.mesh; this.root.scale.setScalar(1.08);
     this.phase = 0; this.stretch = 0;
-  }
-  makeScarf(scene) {
-    this.knots = Array.from({ length: 12 }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() }));
-    const g = new THREE.BufferGeometry(), index = [];
-    this.scarfPos = new Float32Array(12 * 2 * 3);
-    const col = new Float32Array(12 * 2 * 3);
-    for (let i = 0; i < 12; i++) { const c = new THREE.Color(i >= 10 ? '#f3e4c4' : RED); for (let k = 0; k < 2; k++) col.set([c.r, c.g, c.b], (i * 2 + k) * 3); if (i < 11) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
-    g.setAttribute('position', new THREE.BufferAttribute(this.scarfPos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(index);
-    this.scarf = new THREE.Mesh(g, doubleMaterial); this.scarf.frustumCulled = false; this.scarf.castShadow = true;
-    scene.add(this.scarf);
   }
   /** state: { speed, grounded, gliding, swimming, riding, rise, lean, aiming, windX, windZ } */
   pose(dt, s) {
@@ -101,22 +93,6 @@ export class TravellerModel {
     this.hips.position.y = ease(this.hips.position.y, 0.86 + bob - (s.landed ?? 0) * 0.25, 20, dt);
     this.neck.rotation.x = -this.torso.rotation.x * 0.7 + Math.sin(s.time * 0.9) * 0.02;
     this.lantern.rotation.x = Math.sin(t * 2) * 0.2 * move - this.torso.rotation.x;
-    this.trailScarf(dt, s);
-  }
-  trailScarf(dt, s) {
-    const head = this.neck.localToWorld(new THREE.Vector3(0.08, -0.02, 0.17)), k = this.knots, h = Math.min(dt, 0.033);
-    if (k[0].p.distanceTo(head) > 5) k.forEach((n, i) => { n.p.copy(head).y -= i * 0.1; n.q.copy(n.p); });
-    k[0].p.copy(head);
-    for (let i = 1; i < k.length; i++) {
-      const n = k[i], vx = (n.p.x - n.q.x) * 0.9, vy = (n.p.y - n.q.y) * 0.9, vz = (n.p.z - n.q.z) * 0.9;
-      n.q.copy(n.p);
-      const flap = Math.sin(s.time * 9 - i * 0.9) * (3 + i * 0.7);
-      n.p.x += vx + (s.windX * 20 - s.windZ * flap) * h * h * 1.2; n.p.z += vz + (s.windZ * 20 + s.windX * flap) * h * h * 1.2; n.p.y += vy + (-7 + Math.sin(s.time * 7 - i) * 6) * h * h;
-    }
-    const d = new THREE.Vector3();
-    for (let it = 0; it < 4; it++) for (let i = 1; i < k.length; i++) { d.copy(k[i].p).sub(k[i - 1].p); const l = d.length() || 1e-4; k[i].p.addScaledVector(d, (0.17 - l) / l); if (i === 1) k[0].p.copy(head); }
-    k.forEach((n, i) => { const w = 0.085 + i * 0.004; this.scarfPos.set([n.p.x, n.p.y + w, n.p.z, n.p.x, n.p.y - w, n.p.z], i * 6); });
-    this.scarf.geometry.attributes.position.needsUpdate = true;
-    this.scarf.geometry.computeVertexNormals();
+    this.neck.localToWorld(knot.set(0.06, -0.05, 0.19)); this.wool.update(dt, knot, back.set(0, 0, 1).transformDirection(this.root.matrixWorld), s.time, s.windX, s.windZ);
   }
 }

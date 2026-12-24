@@ -89,6 +89,8 @@ export const solidMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors:
 export const doubleMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), { key: 'double', color: WET_GLSL });
 /** Thin cloth with the sun behind it. */
 export const clothMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), { key: 'cloth', glow: 'outgoingLight += diffuseColor.rgb * uSunColor * (0.62 - uNight * 0.4);' });
+/** Knitted things: the same light through them, but round, not cut. */
+export const woolMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { key: 'wool', glow: 'outgoingLight += diffuseColor.rgb * uSunColor * (0.2 - uNight * 0.12);' });
 /** Lamps, lumens, windows: lit from inside; brighter after dark. */
 export const glowMaterial = dress(new THREE.MeshBasicMaterial({ vertexColors: true }), { key: 'glow', glow: 'outgoingLight *= 1.35 + uNight * 1.6;' });
 
