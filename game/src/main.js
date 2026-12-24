@@ -2,9 +2,11 @@
 // So the map is played twice: what lies low is worth reaching before you light, and what lies high is reached by boat after.
 //
 //   play/        the rules: game.js (what each key does, lamps and tides), journey.js (progress and saving), skiff.js (sailing),
-//                traveller.js (running, swimming, gliding), route.js (the lit course), lumens.js, keepsakes.js, homecoming.js (the end)
+//                traveller.js (running, swimming, gliding), route.js (the lit course, whose lights sing once a lamp burns),
+//                lumens.js, keepsakes.js, homecoming.js (the end)
 //   characters/  who lives here: old-tenement.js (a walking crab with a house on it), wayfarers.js (six people to warn before the
-//                tide), moon-bells.js (a stair of jellyfish that follows the shore), whales.js, sky-rays.js, and Oona herself
+//                tide), moon-bells.js (a stair of jellyfish that follows the shore; ring them all and one carries you to the next
+//                lamp), whales.js, sky-rays.js, and Oona herself
 //   world/       the floor and what grows on it, the sea, wind lanes, warm vents, sky, light and air
 //   landmarks/   seven lighthouses, ten wonders, the village on the hill
 //   view/        camera, HUD, the chart that inks itself as you explore, sound, bloom and colour, quality steps
@@ -17,6 +19,7 @@ import { Game } from './play/game.js';
 import { Journey } from './play/journey.js';
 import { Input } from './play/input.js';
 import { Hud } from './view/hud.js';
+import { chartView, hudView } from './view/readings.js';
 import { Sound } from './view/sound.js';
 import { orbitShot } from './view/camera-rig.js';
 import { stageShot } from './shots.js';
@@ -66,7 +69,7 @@ function setChart(open) {
   } else input.grab();
 }
 function drawChart() {
-  game.chart.draw($('#sheet'), game.chartView());
+  game.chart.draw($('#sheet'), chartView(game));
   hud.marks(game.journey, game.traveller.pos, game.target, (p) => {
     game.aim(p);
     sound.play('page');
@@ -129,7 +132,7 @@ function present(dt) {
   quality.beforeFrame();
   if (!chartOpen) post.render(game.world.scene, camera, game.aiming ? 1 : 0);
   if (game.mode !== 'play' || chartOpen) return;
-  hud.update(game.hudView());
+  hud.update(hudView(game));
   $('#hud').classList.toggle('dim', game.freeze > 0 || Boolean(game.rig.scene));
   const g = game.glass.subject;
   hud.set(
@@ -143,7 +146,7 @@ function present(dt) {
   miniClock -= dt;
   if (miniClock <= 0) {
     miniClock = 0.12;
-    game.chart.drawSmall($('#minimap'), game.chartView());
+    game.chart.drawSmall($('#minimap'), chartView(game));
   }
 }
 function frame(now) {

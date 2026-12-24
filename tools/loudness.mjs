@@ -79,6 +79,14 @@ export default async ({ page, open }) => {
     tell('a lamp catching, under sail', await listen(6));
     await page.evaluate(() => ['whale-splash', 'splash', 'stomp', 'bump', 'found', 'keep', 'whale'].forEach((n) => longEbb.game.sound.play(n)));
     tell('seven loud things at once', await listen(4));
+    await page.evaluate(() => {
+      const { sound } = longEbb.game;
+      let run = 24;
+      const go = setInterval(() => (run++ < 60 ? sound.light(run) : clearInterval(go)), 180);
+      sound.play('peal');
+      sound.play('lumen');
+    });
+    tell('the lights of the course at full speed, over a peal', await listen(6));
     return;
   }
   const before = tell('before the lamp', await listen(4));

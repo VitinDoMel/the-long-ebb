@@ -668,41 +668,4 @@ export class Game {
     }
     if (e === 'splash') this.world.trails.burst(p.x, p.y + 0.6, p.z, 26, 7, 0.9, 1);
   }
-  /** What the charts need to know. */
-  chartView() {
-    const t = this.traveller;
-    return {
-      places: this.journey.places,
-      route: this.route,
-      foot: { x: t.pos.x, z: t.pos.z, heading: t.heading },
-      skiff: this.skiff.pos,
-      crab: this.journey.crabMet || Math.hypot(this.world.crab.pos.x - t.pos.x, this.world.crab.pos.z - t.pos.z) < 260 ? this.world.crab.pos : null,
-      bells: this.journey.bellsMet ? this.world.bells.foot : null,
-      target: this.target,
-      wind: this.world.wind.angle,
-      drops: this.drops(),
-    };
-  }
-  /** Lumens worth pointing at: only while the next lamp still wants oil. */
-  drops() {
-    return this.journey.lumens < this.journey.cost && !this.journey.done ? this.world.lumens.nearest(this.traveller.pos) : [];
-  }
-  /** What the rest of the HUD needs to know. */
-  hudView() {
-    const s = this.skiff,
-      off = Math.abs(wrapAngle(s.heading - this.world.wind.angle));
-    return {
-      journey: this.journey,
-      pos: this.traveller.pos,
-      yaw: this.rig.yaw,
-      wind: this.world.wind,
-      route: this.route,
-      sea: this.world.sea,
-      skiff: s,
-      riding: this.traveller.riding,
-      target: this.target,
-      drops: this.drops(),
-      point: off > 2.6 ? 'Into the wind: turn away' : off > 1.9 ? 'Close to the wind' : off > 0.7 ? 'Across the wind' : 'Running before it',
-    };
-  }
 }

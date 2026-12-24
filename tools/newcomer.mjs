@@ -3,6 +3,9 @@ export default async ({ page, open, snap }) => {
   await open('');
   await page.click('#begin');
   await page.waitForTimeout(200);
+  await page.evaluate(async () => {
+    window.drops = (await import(new URL('./src/view/readings.js', location.href))).drops;
+  });
   const run = (secs) =>
     page.evaluate((secs) => {
       const g = longEbb.game,
@@ -30,7 +33,7 @@ export default async ({ page, open, snap }) => {
             inp.held.add('KeyW');
             if (prompt.includes('Board')) inp.fresh.add('KeyE');
           } else if (t.riding) {
-            const drop = g.drops()[0],
+            const drop = drops(g)[0],
               goal = drop ?? g.target,
               a = wrap(Math.atan2(goal.z - s.pos.z, goal.x - s.pos.x) - s.heading),
               left = Math.hypot(g.target.x - s.pos.x, g.target.z - s.pos.z);
