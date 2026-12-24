@@ -115,12 +115,20 @@ const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps
 const SCENES = {
   /** Four lamps lit, running down to the new shore with Old Tenement ahead and the course climbing to Old Marrow. */
   cover(game) {
-    setHour(16.4);
+    setHour(18.2);
     veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']);
     game.journey.lumens = 4;
     told(game, ['tam', 'quill', 'pell', 'bray']);
     crabAt(game, 315);
-    return underSail(game, { x: 353, z: 241, heading: -0.12, yaw: 0.58, wind: -1, zoom: 0.6, pitch: 0.13, aim: 'marrow' });
+    const plan = underSail(game, { x: 376, z: 268, heading: 0.25, yaw: 0.7, wind: -0.9, zoom: 0.62, pitch: 0.08, aim: 'marrow' });
+    return {
+      ...plan,
+      steps: 116,
+      each() {
+        plan.each();
+        game.world.rays.escort(game.skiff, 1);
+      },
+    };
   },
   /** The chart, mid-voyage: what is inked, what is lit, where the next tide will reach. */
   chart(game, stage) {

@@ -62,7 +62,7 @@ export class World {
     this.trails = new Trails(s);
     yield [1, 'Setting out'];
   }
-  update(dt, time, eye, focus, clockRate = 1) {
+  update(dt, time, eye, focus, skiff = null, clockRate = 1) {
     air.uTime.value = time;
     turnSky(dt * clockRate, this.sun, this.hemi);
     const d = air.uSunDir.value,
@@ -80,7 +80,7 @@ export class World {
     this.puddles.update(eye, this.sea.level);
     this.wind.update(dt, eye);
     this.lighthouses.update(dt, time);
-    this.rays.update(time);
+    this.rays.update(dt, time, skiff);
     this.trails.update(dt);
   }
 }

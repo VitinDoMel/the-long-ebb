@@ -144,11 +144,13 @@ export class Trails {
     if (v < 4 || !skiff.grounded) return;
     const n = Math.random() < dt * v * (skiff.afloat ? 3.2 : 2.6) ? 1 + (v > 16 ? 1 : 0) : 0,
       c = Math.cos(skiff.heading),
-      s = Math.sin(skiff.heading);
+      s = Math.sin(skiff.heading),
+      wading = !skiff.afloat && sea.level > skiff.pos.y + 0.02;
+    if (wading && v > 7) this.sheet(skiff, c, s, v, sea, dt);
     for (let i = 0; i < n; i++)
       for (const side of [-1, 1]) {
         const j = Math.random() - 0.5;
-        if (skiff.afloat) {
+        if (skiff.afloat || wading) {
           const x = skiff.pos.x + c * 2.2 - s * side * 0.8,
             z = skiff.pos.z + s * 2.2 + c * side * 0.8;
           this.puff(
@@ -179,6 +181,27 @@ export class Trails {
             0.17,
           );
         }
+      }
+  }
+  /** Wheels through shallow water: a wing of spray thrown up on either side. */
+  sheet(skiff, c, s, v, sea, dt) {
+    for (const side of [-1, 1])
+      for (let i = Math.random() < dt * 90 ? 2 : 1; i > 0; i--) {
+        const out = 3 + Math.random() * (2 + v * 0.16),
+          x = skiff.pos.x - s * side * 1.6 + c * (Math.random() - 0.3),
+          z = skiff.pos.z + c * side * 1.6 + s * (Math.random() - 0.3);
+        this.puff(
+          x,
+          sea.level + 0.15,
+          z,
+          c * v * 0.3 - s * side * out,
+          2.4 + Math.random() * v * 0.2,
+          s * v * 0.3 + c * side * out,
+          0.16 + Math.random() * 0.34,
+          0.75,
+          1,
+          0.2,
+        );
       }
   }
   burst(x, y, z, n, speed, size, foam) {
