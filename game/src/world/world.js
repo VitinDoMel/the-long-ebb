@@ -1,5 +1,6 @@
 // Puts the whole world together, in the order it has to exist: floor, wonders, lamps, growth, sea, weather, creatures.
 import * as THREE from 'three';
+import { buildWorks } from '../landmarks/works.js';
 import { Sea } from './sea.js';
 import { OldTenement } from '../characters/old-tenement.js';
 import { Wayfarers } from '../characters/wayfarers.js';
@@ -18,7 +19,6 @@ import { GroundMesh } from './ground-mesh.js';
 import { Flora } from './flora.js';
 import { Loose } from '../play/loose.js';
 import { layCargo } from './cargo.js';
-import { buildWorks } from '../landmarks/works.js';
 import { TideLitter } from './tide-litter.js';
 import { Trails } from './trails.js';
 import { Puddles } from './puddles.js';

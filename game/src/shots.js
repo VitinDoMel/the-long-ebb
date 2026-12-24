@@ -153,13 +153,19 @@ const SCENES = {
       },
     };
   },
-  /** On foot after dark in Undertown, telling the lamplighter to leave before the tide takes the street. */
-  undertown(game) {
-    setHour(20.8);
-    told(game, ['pell']);
-    veteran(game, ['penny'], ['marigold']);
+  /** Morning on Gannet's Tooth, oiled and still dark: the light of a lamp far off, sent from glass to glass until it finds the eye. */
+  mirrors(game) {
+    setHour(9);
+    veteran(game, ['penny', 'marrow', 'candle', 'stilt'], ['marigold', 'grandmother', 'hourglass', 'boats', 'anchors']);
     game.journey.lumens = 3;
-    return onFoot(game, { x: -89.1, z: -751, heading: -0.6, yaw: -1.6, pitch: -0.045, zoom: 1.3, aim: 'stilt', steps: 90 });
+    told(game, ['tam', 'quill', 'pell']);
+    game.journey.places.tooth.oiled = true;
+    const work = game.world.works.get('tooth'),
+      { x, z } = work.spot(0.1, work.l.R + 1.4),
+      yaw = work.back - 1.7;
+    // two are set right already, and the third is hers to turn
+    work.mirrors[0].step = work.mirrors[1].step = 0;
+    return onFoot(game, { x, z, y: work.l.top + 0.05, heading: yaw, yaw, pitch: 0.36, zoom: 1.8, aim: 'tooth', steps: 90 });
   },
   /** Five lamps lit, just after sundown: cloak open over the moon bells' stair, three of the seven already rung. */
   glide(game) {
