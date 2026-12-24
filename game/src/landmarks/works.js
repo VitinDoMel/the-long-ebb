@@ -78,10 +78,10 @@ class Winding extends Work {
     this.weight = this.part(503, this.local(at[0], 2.55, 0.5), (f) => f.box(BRASS, 0, 0, 0, 0.7, 0.9, 0.7).box(IRON, 0, 0.55, 0, 0.4, 0.2, 0.4));
   }
   deed(p) {
-    return p.distanceTo(this.at) < 2.6 ? { text: this.done ? 'Keep winding' : 'Hold to wind the clockwork' } : null;
+    return p.distanceTo(this.at) < 3.4 ? { text: this.done ? 'Keep winding' : 'Hold to wind the clockwork' } : null;
   }
   update(dt, { pos, held, sound }) {
-    const winding = held && pos.distanceTo(this.at) < 2.6,
+    const winding = held && pos.distanceTo(this.at) < 3.4,
       was = this.done;
     this.done = clamp(was + (winding ? dt / 2.4 : -dt * 0.25), 0, 1);
     this.wheel.rotation.x += (this.done - was) * 16;
