@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Forge } from './forge.js';
 import { trimUndertown } from './undertown-trim.js';
+import { furnishStreet, IN_THE_WAY } from './undertown-street.js';
 import { WONDERS } from './places.js';
 import { addPost, addBlock } from './solids.js';
 import { groundHeight } from './terrain.js';
@@ -195,7 +196,7 @@ function undertownStreet(f, p, y) {
   });
   addBlock(p.x, p.z - 55, 14, 21, 0, y - 3, y + 14);
   for (let k = 0; k < 6; k++) { const z = -40 + k * 16, s = k % 2 ? 1 : -1; f.beam(IRON, [s * 5.4, -1, z], [s * 5.4, 5, z + 0.2], 0.16, 0.12, 5).on('glow', () => f.ball('#8ff0e0', s * 5.4, 5.5, z + 0.2, 0.5, 0.7, 0.5)); }
-  f.pour(trimUndertown(houses));
+  f.pour(trimUndertown(houses)).pour(furnishStreet()); for (const [x, z, r, top] of IN_THE_WAY) addPost(p.x + x, p.z + z, r, y - 1, y + top);
 }
 
 const BUILDERS = { marigold: marigoldFerry, grandmother: grandmotherWhale, anchors: threeAnchors, choir: bellChoir, kelpwood: kelpwoodForest, hourglass: hourglassArch, boats: ladderOfBoats, minnow: brassMinnow, pearls: pearlBeds, undertown: undertownStreet };
