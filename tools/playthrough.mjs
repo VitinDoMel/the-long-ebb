@@ -159,6 +159,12 @@ export default async ({ page, open, snap }) => {
           step();
           for (let c = 0; c < 30 && (g.calling || g.whistled); c += DT) step();
           const lay = spot(s);
+          // it lies right below the gallery: over the railing first, and then back to it
+          if (g.traveller.pos.y > s.y + 4) {
+            const { place: p, R } = g.world.lighthouses.list.reduce((a, b) => (flat(a.place, s) < flat(b.place, s) ? a : b)),
+              a = Math.atan2(g.traveller.pos.z - p.z, g.traveller.pos.x - p.x);
+            walk(p.x + Math.cos(a) * (R + 16), p.z + Math.sin(a) * (R + 16), 2, 20);
+          }
           if (!walk(s.x, s.z, 3.2, 40)) note(`whistled: it came from ${from} to ${lay}, she is at ${spot(g.traveller.pos)}`);
         }
         use();
@@ -349,6 +355,24 @@ export default async ({ page, open, snap }) => {
         return out.concat(window.log.slice(0, 6)).join('\n');
       }, process.env.FLOOD.split(',').map(Number)),
     );
+    return;
+  }
+  // `BELOW=1`: whistled for from every gallery, with the skiff come to lie right under it
+  if (process.env.BELOW) {
+    await page.evaluate(() => {
+      const g = longEbb.game,
+        t = g.traveller;
+      for (const l of g.world.lighthouses.list) {
+        const [x, z] = [l.place.x + l.rim - 0.8, l.place.z];
+        t.riding = false;
+        t.place(x, z);
+        t.pos.y = l.top + 0.2;
+        g.skiff.place(x + 1.5, z, 0);
+        wait(0.3);
+        window.log.push(`below ${l.place.name}: ${board() ? 'aboard' : 'STUCK'}`);
+      }
+    });
+    await done('below');
     return;
   }
   if (process.env.BOXES) {
