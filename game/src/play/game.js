@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Journey } from './journey.js';
 import { HOME, LIGHTS, WONDERS, placeById } from '../places.js';
-import { PICKUP, TIDES } from '../config.js';
+import { PICKUP, TIDES, EDGE } from '../config.js';
 import { Traveller } from './traveller.js';
 import { Skiff } from './skiff.js';
 import { CameraRig, orbitShot } from '../view/camera-rig.js';
@@ -148,6 +148,7 @@ export class Game {
       }
     }
     if (this.calling) this.comeAbout(dt);
+    this.holdToChart(t.riding ? s : t, dt);
     s.crew = t.riding;
     s.draw(dt, this.time, w.wind, w.sea);
     if (t.riding) {
@@ -167,6 +168,7 @@ export class Game {
         speed: t.riding ? s.speed : Math.hypot(t.vel.x, t.vel.z),
         riding: t.riding,
         gliding: t.gliding,
+        swimming: !t.riding && t.swimming,
         lean: on.lean,
         aiming: this.aiming ? this.glass.fov : 0,
       },
@@ -175,7 +177,7 @@ export class Game {
     );
     t.model.root.visible = !(this.aiming && this.rig.dist < 1.4);
     t.model.scarf.visible = t.model.root.visible;
-    w.update(dt, this.time, this.camera.position, on.pos);
+    w.update(dt, this.time, this.camera.position, on.pos, t.riding ? s : null);
     w.trails.behind(s, dt, w.wind, w.sea);
     w.trails.roll(s);
     w.keepsakes.update(this.time, j, w.sea);
@@ -214,6 +216,21 @@ export class Game {
         j.save(() => this.extra());
       }
     }
+  }
+
+  /** The world stops where the chart does: the last stretch slows whoever is leaving and turns them round. */
+  holdToChart({ pos, vel }, dt) {
+    let out = false;
+    for (const k of ['x', 'z']) {
+      const past = Math.abs(pos[k]) - EDGE.soft,
+        side = Math.sign(pos[k]);
+      if (past <= 0) continue;
+      out = true;
+      if (vel[k] * side > 0) vel[k] *= Math.max(0, 1 - (past / (EDGE.hard - EDGE.soft)) * dt * 14);
+      pos[k] = side * Math.min(Math.abs(pos[k]), EDGE.hard);
+    }
+    if (out && !this.atEdge) this.hud.hint('The chart ends here. Nobody has sailed further and come back to draw it.', 6);
+    this.atEdge = out;
   }
 
   /** What the player's keys do this step, on foot or at the helm. */

@@ -25,7 +25,7 @@ export class CameraRig {
     this.yaw = wrapAngle(this.yaw + dx * 0.0023 * speed);
     this.pitch = clamp(this.pitch + dy * 0.002 * speed, -0.75, 1.15);
   }
-  /** who: { pos, heading, speed, riding, gliding, aiming } */
+  /** who: { pos, heading, speed, riding, gliding, swimming, aiming } */
   update(dt, who, sea, time) {
     this.idle += dt;
     const c = this.camera;
@@ -43,7 +43,7 @@ export class CameraRig {
     this.dist = ease(this.dist, who.aiming ? 0.1 : want, who.aiming ? 14 : 4, dt);
     this.focus.x = ease(this.focus.x, who.pos.x, 16, dt);
     this.focus.z = ease(this.focus.z, who.pos.z, 16, dt);
-    this.focus.y = ease(this.focus.y, who.pos.y + lift, who.riding ? 7 : 12, dt);
+    this.focus.y = ease(this.focus.y, Math.max(who.pos.y + lift, who.swimming ? sea.level + 2 : -1e9), who.riding ? 7 : 12, dt);
     if (this.focus.distanceTo(who.pos) > 25) this.focus.copy(who.pos);
     this.fov = ease(this.fov, who.aiming ? who.aiming : 60 + clamp(who.speed - 8, 0, 26) * 0.62, 6, dt);
     const cp = Math.cos(this.pitch),

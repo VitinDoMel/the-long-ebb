@@ -3,6 +3,9 @@ export const WORLD = { size: 2400, cells: 1024, chunks: 16 };
 WORLD.half = WORLD.size / 2;
 WORLD.step = WORLD.size / WORLD.cells;
 
+/** How far from the middle the going gets heavy, and where it stops. */
+export const EDGE = { soft: 1090, hard: 1160 };
+
 /** Sea level after 0..6 lamps are lit, then after the Mother Lamp. */
 export const TIDES = [-62, -55, -47, -40, -31, -21, -9, -1.5];
 /** Lumens each lamp asks for, by how many are already lit. */

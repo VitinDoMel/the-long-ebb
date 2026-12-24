@@ -344,7 +344,7 @@ export class Skiff {
   /** Rest the parked skiff on whatever is under it. */
   idle(dt, wind, sea) {
     this.update(dt, { steer: 0, sheet: false, brake: true, hop: false }, wind, sea);
-    if (this.along < 0 && !this.afloat) {
+    if (this.along < 0) {
       this.vel.x = 0;
       this.vel.z = 0;
     }
