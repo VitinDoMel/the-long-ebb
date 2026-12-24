@@ -1,0 +1,156 @@
+// The rules of play: what each key does where Oona stands, how lamps are lit, how the tide answers, and when the tale ends.
+import * as THREE from 'three';
+import { HOME, LIGHTS, WONDERS, placeById } from './places.js';
+import { PICKUP, TIDES } from './config.js';
+import { groundHeight, groundNormal } from './terrain.js';
+import { pushOut } from './solids.js';
+import { World } from './world.js';
+import { Traveller } from './traveller.js';
+import { Skiff } from './skiff.js';
+import { CameraRig, orbitShot } from './camera-rig.js';
+import { Spyglass } from './spyglass.js';
+import { Route } from './route.js';
+import { Chart } from './chart.js';
+import { Journey } from './journey.js';
+import { clock } from './atmosphere.js';
+import { wrapAngle } from './random.js';
+
+const BASK = [
+  'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
+  'Sail across the wind, not into it. The white streaks show you where it blows, and the gusts run in lanes.',
+  'Every lamp you wake brings the water up. The low places go under first, and whatever is left in them stays there. So look before you light.',
+  'From the top of any lamp you can see half the world. Use your glass. A turning flock of rays always has something under it.',
+];
+const n = new THREE.Vector3();
+
+export class Game {
+  constructor(camera, input, hud, sound) { this.world = new World(); this.camera = camera; this.input = input; this.hud = hud; this.sound = sound; this.mode = 'title'; this.time = 0; this.freeze = 0; this.stepClock = 0; this.saveClock = 0; this.risk = false; }
+  * build() {
+    yield* this.world.build();
+    const s = this.world.scene;
+    this.traveller = new Traveller(s); this.skiff = new Skiff(s); this.rig = new CameraRig(this.camera); this.glass = new Spyglass(); this.route = new Route(s); this.chart = new Chart();
+    this.fresh();
+  }
+  fresh() {
+    this.journey = new Journey();
+    this.traveller.place(HOME.x + 3, HOME.z - 40, -Math.PI / 2); this.skiff.place(HOME.x - 5, HOME.z - 44, -Math.PI / 2 - 0.35);
+    this.rig.yaw = -Math.PI / 2 - 0.1; this.rig.pitch = 0.12;
+    this.world.sea.setStep(0, true); this.chart.paint(TIDES[0], 0); this.chart.see(HOME.x, HOME.z, 380); this.chart.see(-190, 660, 300); this.aim(LIGHTS[0]);
+  }
+  restore(saved) {
+    const j = this.journey; j.restore(saved);
+    for (const l of this.world.lighthouses.list) if (j.places[l.place.id].lit) l.lamp.light(true);
+    this.world.sea.setStep(j.step, true); this.chart.paint(TIDES[j.step], j.step);
+    const e = saved.extra; if (e) { this.traveller.place(e.at[0], e.at[1]); this.skiff.place(e.skiff[0], e.skiff[1], e.skiff[2]); for (const [x, z, r] of e.seen) { this.chart.stamp(x, z, r); this.chart.stamps.push([x, z, r]); } for (const i of e.taken) if (this.world.lumens.list[i]) this.world.lumens.list[i].taken = true; clock.hour = e.hour; this.traveller.walked = e.walked; this.skiff.sailed = e.sailed; }
+    this.useGifts(); this.aim(j.nextLamp(this.traveller.pos));
+  }
+  extra() { const t = this.traveller, s = this.skiff; return { at: [t.pos.x, t.pos.z], skiff: [s.pos.x, s.pos.z, s.heading], seen: this.chart.stamps.slice(-900), taken: this.world.lumens.list.filter((l) => l.taken).map((l) => l.id), hour: clock.hour, walked: t.walked, sailed: s.sailed }; }
+  useGifts() { const g = this.journey.gifts; this.skiff.sailPower = g.has('sail') ? 1.18 : 1; this.skiff.climb = g.has('wheels') ? 1.9 : 1; this.traveller.cloak = g.has('cloak') ? 1.5 : 1; this.glass.power = g.has('lens') ? 1.7 : 1; }
+  aim(place) { this.target = place; this.route.plot(this.traveller.pos, place, this.world.sea); }
+  begin() {
+    this.mode = 'play'; this.rig.scene = null; this.rig.focus.copy(this.traveller.pos);
+    if (!this.journey.boarded) { this.hud.banner('Year eleven without a sea', 'Lantern Head', 'Six lamps are dark. Wake them, and the water will know the way home.', 5); this.hud.hint('Aunt Bask is on the bench. Your skiff is by the ramp: walk to it and press E.', 14); } else this.hud.banner('Back on course', placeById(this.target.id)?.name ?? 'The Long Ebb', '', 2.5);
+  }
+
+  update(dt, playing) {
+    const w = this.world, t = this.traveller, s = this.skiff, j = this.journey;
+    this.time += dt; if (playing) j.time += dt;
+    w.crab.move(dt);
+    if (playing && this.freeze <= 0) this.act(dt); else { if (t.riding) s.idle(dt, w.wind, w.sea); else { t.update(dt, { x: 0, z: 0 }, w.wind, w.sea, 0); s.idle(dt, w.wind, w.sea); } }
+    if (this.freeze > 0 && (this.freeze -= dt) <= 0) { this.rig.scene = null; if (this.after) { this.after(); this.after = null; } }
+    if (this.calling) this.comeAbout(dt);
+    s.crew = t.riding; s.draw(dt, this.time, w.wind, w.sea);
+    if (t.riding) { t.pos.copy(s.pos); t.vel.copy(s.vel); t.heading = s.heading; s.seat(t.model); t.lean = s.lean; }
+    t.draw(dt, this.time, w.wind, this.aiming);
+    const on = t.riding ? s : t;
+    this.rig.update(dt, { pos: on.pos, heading: on.heading, speed: t.riding ? s.speed : Math.hypot(t.vel.x, t.vel.z), riding: t.riding, gliding: t.gliding, lean: on.lean, aiming: this.aiming ? this.glass.fov : 0 }, w.sea, this.time);
+    t.model.root.visible = !(this.aiming && this.rig.dist < 1.4); t.model.scarf.visible = t.model.root.visible;
+    w.update(dt, this.time, this.camera.position, on.pos);
+    w.trails.behind(s, dt, w.wind, w.sea); w.trails.roll(s);
+    w.keepsakes.update(this.time, j, w.sea);
+    for (const e of [...t.events.splice(0), ...s.events.splice(0)]) this.feel(e, on);
+    for (const f of w.crab.stomps.splice(0)) { const d = Math.hypot(f.x - on.pos.x, f.z - on.pos.z); if (d < 130) { w.trails.burst(f.x, f.y + 0.4, f.z, 9, 5, 1.6, f.y < w.sea.level ? 1 : 0); if (d < 60) { this.rig.shake = Math.max(this.rig.shake, 0.5 * (1 - d / 60)); this.sound.play('stomp'); } } }
+    this.route.update(on.pos, w.sea);
+    const choir = placeById('choir');
+    this.sound.update(dt, { gust: w.wind.gust(on.pos.x, on.pos.z), speed: t.riding ? s.speed : Math.hypot(t.vel.x, t.vel.z), riding: t.riding, grounded: s.grounded, water: s.afloat, lit: j.lit, night: clock.night > 0.5, bells: Math.max(0, 1 - Math.hypot(on.pos.x - choir.x, on.pos.z - choir.z) / 190), shore: 1 - Math.min(1, Math.abs(on.pos.y - w.sea.level) / 14) });
+    if (Math.abs(this.chart.level - w.sea.level) > 1.6 || (!w.sea.rising && this.chart.level !== w.sea.level)) this.chart.paint(w.sea.level, j.step);
+    if (playing) { this.notice(on.pos); this.saveClock += dt; if (this.saveClock > 6 && t.grounded) { this.saveClock = 0; j.save(() => this.extra()); } }
+  }
+
+  act(dt) {
+    const i = this.input, w = this.world, t = this.traveller, s = this.skiff, j = this.journey;
+    this.aiming = i.aim || i.down('KeyQ'); this.rig.look(i.dx, i.dy, this.aiming ? 0.3 : 1);
+    if (i.wheel) this.rig.zoom = Math.min(1.9, Math.max(0.6, this.rig.zoom + i.wheel * 0.1));
+    const f = i.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']), r = i.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
+    if (t.riding) s.update(dt, { steer: r, sheet: f > 0, brake: f < 0, hop: i.pressed('Space') }, w.wind, w.sea);
+    else {
+      const c = Math.cos(this.rig.yaw), k = Math.sin(this.rig.yaw), l = Math.hypot(f, r) || 1;
+      t.update(dt, { x: (c * f - k * r) / l, z: (k * f + c * r) / l, run: i.down('ShiftLeft', 'ShiftRight'), jump: i.pressed('Space'), hold: i.down('Space') }, w.wind, w.sea, w.vents.lift(t.pos));
+      if (!this.calling) s.idle(dt, w.wind, w.sea);
+      if (t.grounded) { this.stepClock += Math.hypot(t.vel.x, t.vel.z) * dt; if (this.stepClock > 2.2) { this.stepClock = 0; this.sound.play('step'); w.trails.puff(t.pos.x, t.pos.y + 0.1, t.pos.z, 0, 0.5, 0, 0.3, 0.6, 0, 0.3); } }
+    }
+    const hand = t.riding ? s.pos : t.pos, got = w.lumens.update(dt, this.time, hand, t.riding ? PICKUP.skiff : PICKUP.foot, w.sea);
+    if (got) { j.lumens += got; j.gathered += got; this.sound.play('lumen'); if (j.gathered <= 2) this.hud.hint('Lumens are lamp oil. Each lamp needs more than the last.', 6); if (j.lumens === j.cost && j.lit < 6) this.hud.hint('Enough to wake a lamp. Follow the lights, or press M and choose another.', 7); }
+    const seen = this.glass.update(dt, this.aiming, this.camera, (id) => j.places[id].known);
+    if (seen) { j.places[seen.id].known = true; this.sound.play('sight'); this.hud.banner('Sighted', seen.name, 'Marked on the chart.', 2.6); }
+    if (this.aiming && i.click && this.glass.subject && j.places[this.glass.subject.place.id].known) { this.aim(this.glass.subject.place); this.sound.play('page'); }
+    if (i.pressed('KeyR') && !t.riding && !this.calling) this.whistle();
+    const deed = this.deed(); this.hud.prompt('E', deed?.text); if (deed && i.pressed('KeyE')) deed.run?.();
+  }
+
+  /** The one thing E would do right here. */
+  deed() {
+    const w = this.world, t = this.traveller, s = this.skiff, j = this.journey, p = t.pos;
+    const crab = Math.hypot(w.crab.pos.x - p.x, w.crab.pos.z - p.z) < 26 && !j.crabMet;
+    if (crab) return { text: 'Ring Old Tenement\'s bell', run: () => this.ringCrab() };
+    if (t.riding) return s.speed < 9 ? { text: 'Step off', run: () => this.stepOff() } : null;
+    for (const l of w.lighthouses.list) {
+      if (Math.hypot(l.place.x - p.x, l.place.z - p.z) > l.R + 5 || Math.abs(p.y - l.top) > 2.4 || j.places[l.place.id].lit) continue;
+      if (l.place === HOME && j.lit < 6) return { text: `The Mother Lamp waits for ${6 - j.lit} more` };
+      const risk = j.atRisk(), price = risk.length ? `. The tide will take ${risk.map((r) => (j.places[r.id].known ? r.name : 'something unseen')).join(' and ')}` : '';
+      return j.canLight(l.place) ? { text: `Wake ${l.place === HOME ? 'the Mother Lamp' : l.place.name} with ${j.cost} lumens${price}`, run: () => this.lightLamp(l) } : { text: `${l.place.name} needs ${j.cost - j.lumens} more lumens` };
+    }
+    for (const k of w.keepsakes.list) if (k.group.visible && k.pos.distanceTo(p) < 3.4) return { text: `Open the box`, run: () => this.openBox(k.place) };
+    if (w.keepsakes.bask.position.distanceTo(p) < 4) return { text: 'Talk to Aunt Bask', run: () => { this.hud.letter('Aunt Bask', 'Keeper of Lantern Head', j.done ? 'Listen to that. Eleven years, and it still knows the tune.' : BASK[j.told++ % BASK.length], '', 12); this.sound.play('page'); } };
+    if (Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < 5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
+    return null;
+  }
+  board() { const t = this.traveller; t.riding = true; t.gliding = false; this.rig.idle = 5; this.sound.play('cloak'); if (!this.journey.boarded) { this.journey.boarded = true; this.hud.hint('Hold W to fill the sail, A and D to steer. Straight into the wind you crawl; across it you fly. The white arrow on the small chart is the wind.', 12); } }
+  stepOff() { const t = this.traveller, s = this.skiff; t.riding = false; t.place(s.pos.x - Math.sin(s.heading) * 2.4, s.pos.z + Math.cos(s.heading) * 2.4, s.heading); if (s.afloat) t.pos.y = this.world.sea.level - 1.2; t.pos.y = Math.min(t.pos.y, s.pos.y + 1.5); t.vel.copy(s.vel).multiplyScalar(0.4); }
+  openBox(place) { this.journey.keep(place); this.useGifts(); this.sound.play('keep'); this.hud.letter(place.name, place.keep, place.tale, `Keepsake ${this.journey.kept} of 11`); }
+  ringCrab() {
+    const j = this.journey; j.crabMet = true; const far = WONDERS.filter((w) => !j.places[w.id].known); let tip = 'It has nothing left to tell you, but it seems pleased you asked.';
+    if (far.length) { const p = this.traveller.pos, w = far.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b)); j.places[w.id].known = true; tip = `A claw as long as your boat scratches a cross on your chart: ${w.name}.`; }
+    this.sound.play('keep'); this.sound.bell(330, 0.2); this.hud.letter('Old Tenement', 'A Spare Door Knob', `A window opens, a knob drops into your lap, the window shuts. ${tip}`, `Keepsake ${j.kept} of 11`); j.save();
+  }
+  lightLamp(l) {
+    const j = this.journey, w = this.world; j.light(l.place); l.lamp.light(); this.sound.play('lamp'); const home = l.place === HOME, step = j.step;
+    this.freeze = home ? 9 : 7.5; this.rig.scene = orbitShot(l.place.x, l.top + 1, l.place.z, home ? 58 : 34, home ? 14 : 9, this.rig.yaw + Math.PI, 58); this.hud.prompt();
+    w.sea.setStep(step);
+    this.hud.banner(home ? 'All seven burn' : `${j.lit} of 6 lamps burn`, home ? 'The Mother Lamp' : l.place.name, home ? 'Far out, something enormous turns around.' : `The sea climbs ${Math.round(TIDES[step] - TIDES[step - 1])} metres. Low ground is going under.`, 5.4);
+    this.after = () => {
+      if (home) { this.rig.scene = orbitShot(l.place.x, l.top + 4, l.place.z, 130, 40, 1.15, 56); this.hud.ledger(j, this.traveller, this.skiff, () => { this.rig.scene = null; this.input.grab(); }); this.input.release(); this.route.plot(this.traveller.pos, null, w.sea); this.target = null; return; }
+      this.aim(j.nextLamp(this.traveller.pos)); this.hud.hint(j.lit === 6 ? 'Every lamp is awake. Go home.' : 'Hold Space off the railing to glide down. Press M to choose the next lamp.', 9);
+    };
+  }
+  whistle() {
+    const t = this.traveller, s = this.skiff; if (Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z) < 9 && Math.abs(s.pos.y - t.pos.y) < 6) return;
+    this.sound.play('whistle'); const out = { x: 0, z: 0 };
+    for (let k = 0; k < 60; k++) { const a = this.rig.yaw + 0.8 + k * 2.4, d = 7 + k * 0.7, x = t.pos.x + Math.cos(a) * d, z = t.pos.z + Math.sin(a) * d, y = Math.max(groundHeight(x, z), this.world.sea.level); groundNormal(x, z, n); if (n.y > 0.86 && y < t.pos.y + 6 && !pushOut({ x, z }, 2.2, y, y + 3, out)) { this.calling = { x, z, fx: x + Math.cos(a) * 55, fz: z + Math.sin(a) * 55, t: 0, a: a + Math.PI }; return; } }
+  }
+  comeAbout(dt) { const c = this.calling, s = this.skiff; c.t = Math.min(1, c.t + dt / (this.journey.gifts.has('whistle') ? 1.3 : 2.6)); const k = 1 - Math.pow(1 - c.t, 2.4), x = c.fx + (c.x - c.fx) * k, z = c.fz + (c.z - c.fz) * k; s.heading = wrapAngle(c.a); s.pos.set(x, Math.max(groundHeight(x, z), this.world.sea.surface(x, z) - 0.42), z); s.vel.set(0, 0, 0); s.speed = (1 - c.t) * 24; if (c.t >= 1) this.calling = null; }
+
+  /** Discovery, drowning wonders, and what the eye uncovers on the chart. */
+  notice(p) {
+    const j = this.journey, high = Math.max(0, p.y - groundHeight(p.x, p.z));
+    this.chart.see(p.x, p.z, 165 + high * 6.5);
+    for (const w of [...WONDERS, ...LIGHTS]) { const st = j.places[w.id]; if (!st.found && Math.hypot(w.x - p.x, w.z - p.z) < (w.reach ?? 52)) { st.found = true; st.known = true; if (w.kind === 'wonder') { this.sound.play('found'); this.hud.banner(w.deep ? 'Found, in the deep' : 'Found', w.name, st.lost ? 'It lies under the keel now, lights still on.' : 'Something here is humming.', 3.6); } } }
+    for (const w of j.drown(this.world.sea.level)) { this.sound.play('lost'); this.hud.banner('The tide has taken', w.name, `${w.keep} is the sea's again.`, 4); }
+  }
+  feel(e, on) { const p = on.pos; this.sound.play(e); if (e === 'land' || e === 'bump') { this.rig.shake = Math.max(this.rig.shake, e === 'bump' ? 1 : 0.35); this.world.trails.burst(p.x, p.y + 0.2, p.z, on === this.skiff ? 14 : 5, on === this.skiff ? 5 : 2, on === this.skiff ? 1.1 : 0.4, 0); } if (e === 'splash') this.world.trails.burst(p.x, p.y + 0.6, p.z, 26, 7, 0.9, 1); }
+  chartView() { const t = this.traveller; return { places: this.journey.places, route: this.route, foot: { x: t.pos.x, z: t.pos.z, heading: t.heading }, skiff: this.skiff.pos, crab: this.journey.crabMet || Math.hypot(this.world.crab.pos.x - t.pos.x, this.world.crab.pos.z - t.pos.z) < 260 ? this.world.crab.pos : null, target: this.target, wind: this.world.wind.angle }; }
+  hudView() {
+    const s = this.skiff, off = Math.abs(wrapAngle(s.heading - this.world.wind.angle));
+    return { journey: this.journey, pos: this.traveller.pos, yaw: this.rig.yaw, wind: this.world.wind, route: this.route, sea: this.world.sea, skiff: s, riding: this.traveller.riding, target: this.target, point: off > 2.6 ? 'Into the wind: turn away' : off > 1.9 ? 'Close to the wind' : off > 0.7 ? 'Across the wind' : 'Running before it' };
+  }
+}

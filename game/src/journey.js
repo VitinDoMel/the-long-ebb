@@ -1,0 +1,51 @@
+// The tale so far: which lamps burn, which keepsakes are carried or lost, how high the tide has come, and what to do next.
+import { LIGHTS, WONDERS, PLACES, HOME } from './places.js';
+import { LAMP_COST, TIDES } from './config.js';
+import { groundHeight } from './terrain.js';
+
+const KEY = 'the-long-ebb/1';
+
+export class Journey {
+  constructor() {
+    this.places = Object.fromEntries(PLACES.map((p) => [p.id, { known: p.kind !== 'wonder', found: p.id === 'home', lit: false, kept: false, lost: false }]));
+    this.lumens = 0; this.gathered = 0; this.time = 0; this.gifts = new Set(); this.crabMet = false; this.told = 0; this.done = false; this.boarded = false;
+  }
+  get lit() { return LIGHTS.filter((l) => this.places[l.id].lit).length; }
+  get kept() { return WONDERS.filter((w) => this.places[w.id].kept).length + (this.crabMet ? 1 : 0); }
+  get lost() { return WONDERS.filter((w) => this.places[w.id].lost).length; }
+  get step() { return this.done ? 7 : this.lit; }
+  get cost() { return LAMP_COST[Math.min(this.lit, LAMP_COST.length - 1)]; }
+  get nextTide() { return TIDES[Math.min(TIDES.length - 1, this.step + 1)]; }
+  /** The nearest dark lamp, or home once all six burn. */
+  nextLamp(pos) {
+    const dark = LIGHTS.filter((l) => !this.places[l.id].lit);
+    if (!dark.length) return HOME;
+    if (this.lit === 0) return LIGHTS[0];
+    return dark.reduce((a, b) => (Math.hypot(a.x - pos.x, a.z - pos.z) < Math.hypot(b.x - pos.x, b.z - pos.z) ? a : b));
+  }
+  canLight(place) { const s = this.places[place.id]; return !s.lit && this.lumens >= this.cost && (place !== HOME || this.lit === 6); }
+  light(place) { this.lumens -= this.cost; this.places[place.id].lit = true; if (place === HOME) this.done = true; this.save(); }
+  keep(place) { this.places[place.id].kept = true; if (place.gift !== 'tale') this.gifts.add(place.gift); this.save(); }
+  /** Wonders the sea has just closed over, their keepsakes unclaimed. */
+  drown(level) {
+    const gone = [];
+    for (const w of WONDERS) { const s = this.places[w.id]; if (w.deep && !s.kept && !s.lost && level > groundHeight(w.x, w.z) + 5) { s.lost = true; gone.push(w); } }
+    return gone;
+  }
+  atRisk() { return WONDERS.filter((w) => w.deep && !this.places[w.id].kept && !this.places[w.id].lost && this.nextTide > groundHeight(w.x, w.z) + 5); }
+  task(pos, target) {
+    const cost = this.cost;
+    if (this.done) return { title: 'The sea is home', text: 'Sail where you like. Every road is water now.' };
+    if (this.lit === 6) return this.lumens < cost ? { title: 'The Mother Lamp', text: `Gather ${cost - this.lumens} more lumens, then sail home to Lantern Head` } : { title: 'The Mother Lamp', text: 'Sail home to Lantern Head and light it' };
+    const aim = target && target.kind === 'light' && !this.places[target.id].lit ? target : this.nextLamp(pos);
+    if (this.lumens < cost) return { title: `Wake ${aim.name}`, text: `Gather ${cost - this.lumens} more lumen${cost - this.lumens > 1 ? 's' : ''} from the sea floor` };
+    return { title: `Wake ${aim.name}`, text: 'Follow the lights, climb the stair, light the lamp' };
+  }
+  save(extra) {
+    if (extra) this.extra = extra();
+    try { localStorage.setItem(KEY, JSON.stringify({ places: this.places, lumens: this.lumens, gathered: this.gathered, time: this.time, gifts: [...this.gifts], crabMet: this.crabMet, told: this.told, done: this.done, boarded: this.boarded, extra: this.extra })); } catch { /* private window: play on without saving */ }
+  }
+  static saved() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+  static forget() { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }
+  restore(s) { Object.assign(this, { ...s, places: { ...this.places, ...s.places }, gifts: new Set(s.gifts) }); }
+}

@@ -1,0 +1,9 @@
+*-kit/
+out/
+node_modules/
+*.tgz
+*.tar.gz
+.shots/
+.playwright-mcp/
+run.sh
+.shots.*

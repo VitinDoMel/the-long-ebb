@@ -1,0 +1,81 @@
+// The plotted course: finds a sensible way across the sea floor to a mark and lays it out as a line of floating lights.
+import * as THREE from 'three';
+import { WORLD } from './config.js';
+import { groundHeight, roadLines } from './terrain.js';
+import { pushOut } from './solids.js';
+import { air } from './atmosphere.js';
+import { clamp } from './random.js';
+
+const G = 150, CELL = WORLD.size / G, MOTES = 150, GAP = 9;
+const cellOf = (v) => clamp(Math.floor((v + WORLD.half) / CELL), 0, G - 1);
+const centre = (c) => (c + 0.5) * CELL - WORLD.half;
+
+export class Route {
+  constructor(scene) {
+    this.points = []; this.target = null; this.length = 0; this.passed = 0;
+    this.high = new Float32Array(G * G); this.road = new Uint8Array(G * G);
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) this.high[j * G + i] = groundHeight(centre(i), centre(j));
+    for (const line of roadLines) for (const p of line) this.road[cellOf(p.z) * G + cellOf(p.x)] = 1;
+    // cells with a hull, tower or wall in them are gone around, not through
+    this.shut = new Uint8Array(G * G); const out = { x: 0, z: 0 };
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) for (let k = 0; k < 9; k++) { const x = centre(i) + ((k % 3) - 1) * 5.5, z = centre(j) + (((k / 3) | 0) - 1) * 5.5, y = groundHeight(x, z); if (pushOut({ x, z }, 2, y, y + 2, out)) this.shut[j * G + i]++; }
+    const g = new THREE.PlaneGeometry(1, 1), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: air,
+      vertexShader: 'attribute float order; varying vec2 vUv; varying float vA; uniform float uTime; void main(){ vUv=uv*2.-1.; vec4 c=viewMatrix*vec4(instanceMatrix[3].xyz,1.); float d=-c.z; float pulse=.5+.5*sin(uTime*3.-order*.55); float s=length(instanceMatrix[0].xyz); vA=s>0.?(.55+.45*pulse)*smoothstep(3.,14.,d)*(1.-smoothstep(900.,1300.,d)):0.; c.xy+=position.xy*(1.5+d*.0125)*(1.+pulse*.25); gl_Position=projectionMatrix*c; }',
+      fragmentShader: 'varying vec2 vUv; varying float vA; void main(){ float r=length(vUv); float core=smoothstep(.34,.2,r); float halo=pow(clamp(1.-r,0.,1.),2.4)*.55; vec3 c=mix(vec3(1.,.55,.16),vec3(1.,.95,.7),core); gl_FragColor=vec4(c*(core*1.5+halo)*vA,1.); }' });
+    this.order = new THREE.InstancedBufferAttribute(new Float32Array(MOTES), 1); g.setAttribute('order', this.order);
+    this.motes = new THREE.InstancedMesh(g, m, MOTES); this.motes.frustumCulled = false; this.motes.renderOrder = 7; scene.add(this.motes);
+  }
+  /** A* over a coarse grid: roads are quick, climbs are dear, cliffs are shut; open water is fair going for the skiff. */
+  find(from, to, sea) {
+    const s = cellOf(from.z) * G + cellOf(from.x), t = cellOf(to.z) * G + cellOf(to.x), cost = new Float32Array(G * G).fill(1e9), back = new Int32Array(G * G).fill(-1), done = new Uint8Array(G * G);
+    const heap = [[0, s]]; cost[s] = 0;
+    const push = (n) => { heap.push(n); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let m = i; const l = i * 2 + 1; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (l + 1 < heap.length && heap[l + 1][0] < heap[m][0]) m = l + 1; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const tx = t % G, tz = (t / G) | 0;
+    while (heap.length) {
+      const [, c] = pop(); if (done[c]) continue; done[c] = 1; if (c === t) break;
+      const cx = c % G, cz = (c / G) | 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const x = cx + dx, z = cz + dz; if ((!dx && !dz) || x < 0 || z < 0 || x >= G || z >= G) continue;
+        const n = z * G + x, d = Math.hypot(dx, dz), wet = this.high[n] < sea.level - 1, a = Math.max(this.high[c], sea.level), b = Math.max(this.high[n], sea.level), slope = Math.abs(b - a) / (d * CELL);
+        const w = cost[c] + d * (wet ? 1.1 : this.road[n] && this.road[c] ? 0.5 : 1.15) * (1 + slope * slope * 26) + (slope > 0.8 && !(this.road[n] && this.road[c]) ? 60 : 0) + this.shut[n] * 3;
+        if (w < cost[n]) { cost[n] = w; back[n] = c; push([w + Math.hypot(x - tx, z - tz) * 0.5, n]); }
+      }
+    }
+    const pts = []; for (let c = t; c !== -1; c = back[c]) pts.push([centre(c % G), centre((c / G) | 0)]);
+    pts.reverse(); if (pts.length < 2) return [[from.x, from.z], [to.x, to.z]];
+    pts[0] = [from.x, from.z]; pts[pts.length - 1] = [to.x, to.z];
+    for (let pass = 0; pass < 5; pass++) for (let i = 1; i < pts.length - 1; i++) { pts[i][0] = (pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4; pts[i][1] = (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4; }
+    return pts;
+  }
+  /** Plot a course to a mark { x, z, name }. */
+  plot(from, target, sea) {
+    this.target = target; this.points = []; this.passed = 0; this.length = 0; this.level = sea.level;
+    if (!target) { this.lay(sea); return; }
+    const raw = this.find(from, target, sea); let carry = 0;
+    for (let i = 0; i < raw.length - 1; i++) {
+      const [ax, az] = raw[i], [bx, bz] = raw[i + 1], l = Math.hypot(bx - ax, bz - az);
+      for (let d = carry; d < l; d += GAP) { const t = d / l; this.points.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t }); carry = d + GAP - l; }
+      this.length += l;
+    }
+    this.points.push({ x: target.x, z: target.z });
+    this.lay(sea);
+  }
+  left() { return Math.max(0, (this.points.length - this.passed) * GAP); }
+  update(pos, sea) {
+    if (!this.target) return;
+    let best = -1, near = 1e9;
+    for (let i = this.passed; i < Math.min(this.points.length, this.passed + 40); i++) { const p = this.points[i], d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < near) { near = d; best = i; } }
+    if (near < 26 && best > this.passed) { this.passed = best; this.lay(sea); }
+    if (near > 90 || Math.abs(sea.level - this.level) > 3) this.plot(pos, this.target, sea);
+  }
+  lay(sea) {
+    const o = new THREE.Object3D();
+    for (let i = 0; i < MOTES; i++) {
+      const p = this.points[this.passed + 1 + i];
+      if (p) { o.position.set(p.x, Math.max(groundHeight(p.x, p.z), sea.level) + 1.5, p.z); o.scale.setScalar(1); } else { o.position.set(0, -900, 0); o.scale.setScalar(0); }
+      o.updateMatrix(); this.motes.setMatrixAt(i, o.matrix); this.order.array[i] = this.passed + i;
+    }
+    this.order.needsUpdate = true; this.motes.instanceMatrix.needsUpdate = true;
+  }
+}
