@@ -37,7 +37,12 @@ const groundMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true 
   head: /* glsl */ `
 float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y); }
-float groundRidge(vec2 p){ float w = gn(p*0.11)*7.0 + gn(p*0.5)*1.6; return sin(dot(p, vec2(0.62,0.78))*3.6 + w); }`,
+// wind and current ripples: a slow face, a sharp crest, broken up where two currents met
+float groundRidge(vec2 p){ float w = gn(p*0.11)*7.0 + gn(p*0.5)*1.6; float s = 0.5 + 0.5*sin(dot(p, vec2(0.62,0.78))*4.4 + w); float t = 0.5 + 0.5*sin(dot(p, vec2(-0.5,0.86))*7.5 + w*1.4);
+  return mix(s*s, t*t*0.7, smoothstep(0.5, 0.72, gn(p*0.045 + 7.0)))*2.0 - 1.0; }
+float groundSwell(vec2 p){ return sin(dot(p, vec2(0.8,0.6))*0.62 + gn(p*0.06)*9.0); }
+/** Dried mud: distance to the nearest crack between plates. */
+float groundCrack(vec2 p){ vec2 i=floor(p), f=fract(p); float a=9.0, b=9.0; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y); vec2 r=o+vec2(gh(i+o),gh(i+o+31.7))*0.9-f; float d=dot(r,r); if(d<a){b=a;a=d;} else if(d<b) b=d; } return sqrt(b)-sqrt(a); }`,
   color: /* glsl */ `
 vec2 gp = vAirWorld.xz; float gd = distance(vAirWorld, cameraPosition);
 float steep = 1.0 - smoothstep(0.62, 0.86, abs(normalize(cross(dFdx(vAirWorld), dFdy(vAirWorld))).y));
@@ -49,7 +54,16 @@ float ring = abs(fract(vAirWorld.y / 7.0 + 0.5) - 0.5) * 7.0;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.84), (1.0 - smoothstep(0.05, 0.42, ring)) * 0.28 * (1.0 - steep * 0.5) * (1.0 - smoothstep(400.0, 1100.0, gd)));
 // ripples, near the eye
 float rip = groundRidge(gp);
-diffuseColor.rgb *= 1.0 + rip * 0.055 * (1.0 - smoothstep(18.0, 90.0, gd)) * (1.0 - steep);
+float flatNear = (1.0 - smoothstep(24.0, 130.0, gd)) * (1.0 - steep);
+float pan = smoothstep(0.56, 0.7, gn(gp * 0.028 + 3.0)) * (1.0 - smoothstep(0.0, 2.0, vAirWorld.y));
+diffuseColor.rgb *= 1.0 + rip * 0.13 * flatNear * (1.0 - pan);
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.1, 1.0) + 0.02, smoothstep(0.45, 0.95, rip) * flatNear * (1.0 - pan));
+diffuseColor.rgb *= 1.0 + groundSwell(gp) * 0.05 * (1.0 - smoothstep(60.0, 320.0, gd)) * (1.0 - steep);
+float crack = pan > 0.01 ? groundCrack(gp * 1.05) : 1.0;
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * vec3(0.5, 0.4, 0.5), diffuseColor.rgb * (1.04 + gh(floor(gp * 1.05)) * 0.1), smoothstep(0.02, 0.1, crack)), pan * flatNear);
+// broken shell, scattered like spilled rice
+vec2 cell = gp * 5.0; float bit = gh(floor(cell) + 5.0); vec2 inCell = fract(cell) - 0.5; float chip = 1.0 - smoothstep(0.1, 0.24, length(inCell * vec2(1.0, 1.7) + (gh(floor(cell)) - 0.5) * 0.4));
+diffuseColor.rgb = mix(diffuseColor.rgb, bit > 0.955 ? vec3(1.0, 0.93, 0.82) : vec3(0.5, 0.27, 0.36), chip * step(0.9, bit) * 0.75 * (1.0 - steep) * (1.0 - smoothstep(10.0, 46.0, gd)));
 diffuseColor.rgb *= 0.95 + gn(gp * 6.0) * 0.1 * (1.0 - smoothstep(8.0, 40.0, gd));
 // salt sparkle
 vec2 grain = gp * 13.0; float sp = gh(floor(grain));
@@ -62,9 +76,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.45, 0.95, 1.0
 float vein = smoothstep(0.86, 0.98, 1.0 - abs(gn(gp * 0.09) - 0.5) * 2.0) * gn(gp * 0.9);
 vec3 deepGlow = vec3(0.1, 0.75, 0.8) * vein * smoothstep(-30.0, -48.0, vAirWorld.y) * (0.12 + uNight * 0.9);`,
   normal: /* glsl */ `
-float rfade = (1.0 - smoothstep(10.0, 60.0, gd)) * (1.0 - steep);
+float rfade = (1.0 - smoothstep(16.0, 105.0, gd)) * (1.0 - steep);
 if (rfade > 0.01) { vec2 e = vec2(0.06, 0.0); float r0 = groundRidge(gp);
-  vec3 bump = vec3(groundRidge(gp + e.xy) - r0, 0.0, groundRidge(gp + e.yx) - r0) * 0.55 * rfade;
+  vec3 bump = vec3(groundRidge(gp + e.xy) - r0, 0.0, groundRidge(gp + e.yx) - r0) * 0.95 * rfade * (1.0 - pan);
+  bump += vec3(groundSwell(gp + vec2(0.6, 0.0)) - groundSwell(gp), 0.0, groundSwell(gp + vec2(0.0, 0.6)) - groundSwell(gp)) * 0.42 * rfade;
   normal = normalize(normal - mat3(viewMatrix) * bump); }`,
   glow: 'outgoingLight += deepGlow;',
 });

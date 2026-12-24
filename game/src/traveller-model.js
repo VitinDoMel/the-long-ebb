@@ -1,7 +1,7 @@
 // Oona, the lamp apprentice: teal oilskin, mustard sou'wester, a long red scarf that shows the wind. Posed by hand each frame.
 import * as THREE from 'three';
 import { Forge } from './forge.js';
-import { doubleMaterial } from './atmosphere.js';
+import { doubleMaterial, clothMaterial } from './atmosphere.js';
 import { ease } from './random.js';
 
 const COAT = '#1f7f86', COAT2 = '#176169', HAT = '#f0b23a', SKIN = '#c98a62', HAIR = '#5a2f2a', BOOT = '#6b3b33', PACK = '#f3e4c4', RED = '#e0432f';
@@ -21,7 +21,8 @@ export class TravellerModel {
       f.box(PACK, 0, 0.3, 0.33, 0.42, 0.5, 0.24).box('#d8c398', 0, 0.44, 0.33, 0.44, 0.1, 0.26).at(-0.32, 0.62, 0.33, 0, 0, -Math.PI / 2, () => f.tube(PACK, 0, 0, 0, 0.1, 0.1, 0.64, 8).tube(RED, 0, 0.1, 0, 0.106, 0.106, 0.07, 8).tube(RED, 0, 0.46, 0, 0.106, 0.106, 0.07, 8));
       f.ring('#b98f62', 0.24, 0.22, 0.34, 0.12, 0.035, 0, Math.PI / 2, 0, Math.PI * 2, 10).ball('#d9a441', -0.27, 0.16, 0.34, 0.1, 0.09, 0.1, 1);
     }));
-    this.neck = new THREE.Group(); this.neck.position.y = 0.66; this.torso.add(this.neck);
+    // the head is drawn large, so she reads from far off
+    this.neck = new THREE.Group(); this.neck.position.y = 0.66; this.neck.scale.setScalar(1.22); this.torso.add(this.neck);
     this.neck.add(part(2, (f) => {
       f.ball(SKIN, 0, 0.15, -0.01, 0.17, 0.19, 0.175, 2).ball(HAIR, 0, 0.17, 0.05, 0.19, 0.19, 0.17, 1).limb(HAIR, [[0, 0.12, 0.18], [0.03, -0.04, 0.26], [0.02, -0.22, 0.27]], [0.08, 0.065, 0.02], 6);
       f.ball(SKIN, 0, 0.12, -0.185, 0.03, 0.03, 0.035, 0);
@@ -47,7 +48,11 @@ export class TravellerModel {
     this.glass = part(6, (f) => f.at(0, 0, 0, -Math.PI / 2, 0, 0, () => f.tube('#d9a441', 0, 0, 0, 0.035, 0.04, 0.22, 8).tube('#8a5a34', 0, 0.2, 0, 0.048, 0.055, 0.24, 8)));
     this.glass.position.set(0.05, 0.17, -0.17); this.glass.visible = false; this.neck.add(this.glass);
     // the cloak-wing, only out while gliding
-    this.wing = part(7, (f) => f.on('double', () => { for (let i = -4; i < 4; i++) { const a = i / 4, b = (i + 1) / 4, y = (t) => 0.55 - t * t * 0.5, z = (t) => -0.15 + t * t * 0.5; f.quad(i % 2 ? '#f3e4c4' : RED, [a * 2.1, y(a), z(a)], [b * 2.1, y(b), z(b)], [b * 1.8, y(b) - 0.12, z(b) + 1.25], [a * 1.8, y(a) - 0.12, z(a) + 1.25]); } }));
+    this.wing = part(7, (f) => f.on('double', () => {
+      const rib = (k, t) => { const a = k / 4, reach = 2.35 - t * 0.5 * Math.abs(a); return [a * reach, 0.62 - a * a * 0.62 - t * t * 0.3 + Math.cos(k * Math.PI) * 0.03, a * a * 0.45 - 0.2 + t * (1.5 - Math.abs(a) * 0.35) + (t === 1 && k % 2 ? 0.16 : 0)]; };
+      for (let i = -4; i < 4; i++) for (const t of [0, 1 / 3, 2 / 3]) f.quad(t > 0.6 ? '#f0b23a' : i % 2 ? '#fff0d0' : RED, rib(i, t), rib(i + 1, t), rib(i + 1, t + 1 / 3), rib(i, t + 1 / 3));
+    }));
+    this.wing.children[0].material = clothMaterial;
     this.wing.position.set(0, 0.72, 0.1); this.torso.add(this.wing);
     scene.add(this.root);
     this.makeScarf(scene);

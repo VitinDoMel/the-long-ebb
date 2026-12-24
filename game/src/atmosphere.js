@@ -87,6 +87,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.9, 1.0)
 
 export const solidMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { key: 'solid', color: WET_GLSL });
 export const doubleMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), { key: 'double', color: WET_GLSL });
+/** Thin cloth with the sun behind it. */
+export const clothMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), { key: 'cloth', glow: 'outgoingLight += diffuseColor.rgb * uSunColor * (0.62 - uNight * 0.4);' });
 /** Lamps, lumens, windows: lit from inside; brighter after dark. */
 export const glowMaterial = dress(new THREE.MeshBasicMaterial({ vertexColors: true }), { key: 'glow', glow: 'outgoingLight *= 1.35 + uNight * 1.6;' });
 
