@@ -1,39 +1,100 @@
 // Starts The Long Ebb: loads the world a slice at a time, runs the frame loop, and moves between title, play, chart and pause.
 import * as THREE from 'three';
-import { Input } from './input.js';
-import { Game } from './game.js';
-import { Journey } from './journey.js';
-import { Hud } from './hud.js';
-import { Sound } from './sound.js';
-import { orbitShot } from './camera-rig.js';
+import { Input } from './play/input.js';
+import { Journey } from './play/journey.js';
+import { Hud } from './view/hud.js';
+import { Game } from './play/game.js';
+import { Sound } from './view/sound.js';
+import { orbitShot } from './view/camera-rig.js';
 import { stageShot } from './shots.js';
-import { Post } from './post.js';
+import { Post } from './view/post.js';
 
-const $ = (s) => document.querySelector(s), shot = new URLSearchParams(location.search).get('shot');
-const surface = $('#world'), renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-const camera = new THREE.PerspectiveCamera(62, 1, 0.12, 7500), post = new Post(renderer), input = new Input(surface), hud = new Hud(), sound = new Sound(), game = new Game(camera, input, hud, sound);
-let quality = 1, slow = 0, last = performance.now(), chartOpen = false, paused = false, miniClock = 0;
+const $ = (s) => document.querySelector(s),
+  shot = new URLSearchParams(location.search).get('shot');
+const surface = $('#world'),
+  renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+const camera = new THREE.PerspectiveCamera(62, 1, 0.12, 7500),
+  post = new Post(renderer),
+  input = new Input(surface),
+  hud = new Hud(),
+  sound = new Sound(),
+  game = new Game(camera, input, hud, sound);
+let quality = 1,
+  slow = 0,
+  last = performance.now(),
+  chartOpen = false,
+  paused = false,
+  miniClock = 0;
 
-function resize() { const r = Math.min(devicePixelRatio, 2) * quality, w = innerWidth, h = innerHeight; renderer.setPixelRatio(r); renderer.setSize(w, h, false); post.resize(Math.round(w * r), Math.round(h * r)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+function resize() {
+  const r = Math.min(devicePixelRatio, 2) * quality,
+    w = innerWidth,
+    h = innerHeight;
+  renderer.setPixelRatio(r);
+  renderer.setSize(w, h, false);
+  post.resize(Math.round(w * r), Math.round(h * r));
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
 
 function setChart(open) {
-  chartOpen = open; hud.show('#chart', open); sound.play('page');
-  if (open) { input.release(); drawChart(); } else input.grab();
+  chartOpen = open;
+  hud.show('#chart', open);
+  sound.play('page');
+  if (open) {
+    input.release();
+    drawChart();
+  } else input.grab();
 }
-function drawChart() { game.chart.draw($('#sheet'), game.chartView()); hud.marks(game.journey, game.traveller.pos, game.target, (p) => { game.aim(p); sound.play('page'); drawChart(); }); }
-$('#sheet').addEventListener('click', (e) => { const b = e.target.getBoundingClientRect(), k = e.target.clientLeft, w = game.chart.toWorld((e.clientX - b.left - k) / (b.width - 2 * k), (e.clientY - b.top - k) / (b.height - 2 * k)); game.aim(game.chart.nearest(w, game.journey.places) ?? { ...w, id: 'mark', name: 'Your mark', kind: 'mark' }); sound.play('page'); drawChart(); });
+function drawChart() {
+  game.chart.draw($('#sheet'), game.chartView());
+  hud.marks(game.journey, game.traveller.pos, game.target, (p) => {
+    game.aim(p);
+    sound.play('page');
+    drawChart();
+  });
+}
+$('#sheet').addEventListener('click', (e) => {
+  const b = e.target.getBoundingClientRect(),
+    k = e.target.clientLeft,
+    w = game.chart.toWorld((e.clientX - b.left - k) / (b.width - 2 * k), (e.clientY - b.top - k) / (b.height - 2 * k));
+  game.aim(game.chart.nearest(w, game.journey.places) ?? { ...w, id: 'mark', name: 'Your mark', kind: 'mark' });
+  sound.play('page');
+  drawChart();
+});
 
 function start(resume) {
-  $('#title').hidden = true; hud.show('#hud', true); sound.start(); input.grab();
-  if (resume) game.restore(Journey.saved()); else Journey.forget();
-  game.begin(); surface.focus();
+  $('#title').hidden = true;
+  hud.show('#hud', true);
+  sound.start();
+  input.grab();
+  if (resume) game.restore(Journey.saved());
+  else Journey.forget();
+  game.begin();
+  surface.focus();
 }
-function setPause(on) { paused = on; hud.show('#pause', on); if (!on) { input.grab(); sound.start(); } }
-$('#begin').onclick = () => start(false); $('#resume').onclick = () => start(true); $('#pause').onclick = () => setPause(false);
-surface.addEventListener('mousedown', () => { if (game.mode === 'play' && !chartOpen && !input.locked && !shot) input.grab(); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && game.mode === 'play' && !chartOpen && $('#ledger').hidden && !shot) setPause(true); });
+function setPause(on) {
+  paused = on;
+  hud.show('#pause', on);
+  if (!on) {
+    input.grab();
+    sound.start();
+  }
+}
+$('#begin').onclick = () => start(false);
+$('#resume').onclick = () => start(true);
+$('#pause').onclick = () => setPause(false);
+surface.addEventListener('mousedown', () => {
+  if (game.mode === 'play' && !chartOpen && !input.locked && !shot) input.grab();
+});
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && game.mode === 'play' && !chartOpen && $('#ledger').hidden && !shot) setPause(true);
+});
 
 /** One frame of world time; everything on screen follows from it. */
 function advance(dt) {
@@ -43,33 +104,85 @@ function advance(dt) {
     if (input.pressed('KeyN')) sound.mute(!sound.muted);
   }
   const playing = game.mode === 'play' && !chartOpen && !paused && $('#ledger').hidden;
-  if (!chartOpen && !paused) { game.update(dt, playing); hud.tick(dt); }
+  if (!chartOpen && !paused) {
+    game.update(dt, playing);
+    hud.tick(dt);
+  }
   if (!playing) game.world.lumens.update(dt, game.time, { x: 1e6, y: 0, z: 0 }, 0, game.world.sea);
   input.endFrame();
 }
 function present(dt) {
   if (!chartOpen) post.render(game.world.scene, camera, game.aiming ? 1 : 0);
   if (game.mode !== 'play' || chartOpen) return;
-  hud.update(game.hudView()); $('#hud').classList.toggle('dim', game.freeze > 0 || Boolean(game.rig.scene));
-  const g = game.glass.subject; hud.set('#glassnote', game.aiming ? (g ? `${game.journey.places[g.place.id].known ? g.place.name : 'Hold steady'}\n${Math.round(g.far)} m${game.journey.places[g.place.id].known ? ', click to plot a course' : ''}` : 'Find a shape on the horizon') : '');
-  miniClock -= dt; if (miniClock <= 0) { miniClock = 0.12; game.chart.drawSmall($('#minimap'), game.chartView()); }
+  hud.update(game.hudView());
+  $('#hud').classList.toggle('dim', game.freeze > 0 || Boolean(game.rig.scene));
+  const g = game.glass.subject;
+  hud.set(
+    '#glassnote',
+    game.aiming
+      ? g
+        ? `${game.journey.places[g.place.id].known ? g.place.name : 'Hold steady'}\n${Math.round(g.far)} m${game.journey.places[g.place.id].known ? ', click to plot a course' : ''}`
+        : 'Find a shape on the horizon'
+      : '',
+  );
+  miniClock -= dt;
+  if (miniClock <= 0) {
+    miniClock = 0.12;
+    game.chart.drawSmall($('#minimap'), game.chartView());
+  }
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const real = Math.max(0, (now - last) / 1000); last = now; const dt = Math.min(real, 0.05);
+  const real = Math.max(0, (now - last) / 1000);
+  last = now;
+  const dt = Math.min(real, 0.05);
   // ease the resolution down if the machine is struggling, once a second at most
-  if (real < 0.5 && !document.hidden) { slow = real > 0.026 ? slow + real : Math.max(0, slow - real * 0.5); if (slow > 1.6 && quality > 0.55) { quality -= 0.15; slow = 0; resize(); } }
-  advance(dt); present(dt);
+  if (real < 0.5 && !document.hidden) {
+    slow = real > 0.026 ? slow + real : Math.max(0, slow - real * 0.5);
+    if (slow > 1.6 && quality > 0.55) {
+      quality -= 0.15;
+      slow = 0;
+      resize();
+    }
+  }
+  advance(dt);
+  present(dt);
 }
 
 async function boot() {
   await Promise.all(['700 20px "Alegreya Sans SC"', '500 20px "Alegreya Sans"', 'italic 500 20px "Alegreya"'].map((f) => document.fonts.load(f)));
   let mark = performance.now();
-  for (const [t, note] of game.build()) if (performance.now() - mark > 30) { $('#bar').style.width = `${t * 100}%`; $('#loadnote').textContent = note; await new Promise((r) => setTimeout(r)); mark = performance.now(); }
+  for (const [t, note] of game.build())
+    if (performance.now() - mark > 30) {
+      $('#bar').style.width = `${t * 100}%`;
+      $('#loadnote').textContent = note;
+      await new Promise((r) => setTimeout(r));
+      mark = performance.now();
+    }
   $('#resume').hidden = !Journey.saved();
   window.longEbb = { game, advance, present, hud, input, renderer, openChart: setChart };
-  if (shot) { $('#title').hidden = true; await stageShot(shot, game, { advance, present, hud, openChart: () => { chartOpen = true; hud.show('#chart', true); drawChart(); } }); $('#loading').remove(); document.body.dataset.ready = '1'; return; }
-  game.rig.scene = orbitShot(20, 24, 880, 86, 17, 1.05, 50); camera.fov = 50;
-  advance(0.016); present(0); $('#loading').classList.add('gone'); last = performance.now(); requestAnimationFrame(frame);
+  if (shot) {
+    $('#title').hidden = true;
+    await stageShot(shot, game, {
+      advance,
+      present,
+      hud,
+      openChart: () => {
+        chartOpen = true;
+        hud.show('#chart', true);
+        drawChart();
+      },
+    });
+    $('#loading').remove();
+    document.body.dataset.ready = '1';
+    return;
+  }
+  game.rig.scene = orbitShot(20, 24, 880, 86, 17, 1.05, 50);
+  camera.fov = 50;
+  advance(0.016);
+  present(0);
+  $('#loading').classList.add('gone');
+  last = performance.now();
+  requestAnimationFrame(frame);
 }
 boot();

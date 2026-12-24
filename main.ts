@@ -25,7 +25,10 @@ function handOver(folder: string): void {
 
 function describePictures(): string {
   const folder = join(output, 'screenshots');
-  return readdirSync(folder).sort().map((name) => `  ${name}: ${statSync(join(folder, name)).size} bytes`).join('\n');
+  return readdirSync(folder)
+    .sort()
+    .map((name) => `  ${name}: ${statSync(join(folder, name)).size} bytes`)
+    .join('\n');
 }
 
 for (const folder of ['game', 'screenshots']) handOver(folder);
