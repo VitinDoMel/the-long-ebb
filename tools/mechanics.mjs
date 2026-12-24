@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=rays|crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -442,6 +442,45 @@ export default async ({ page, open, snap }) => {
           JSON.stringify(r),
         );
     }
+  }
+  if (part === 'rays') {
+    // the flying things fly each for itself: both ways round, at their own paces, clear of the ground, the walls and her
+    const r = await page.evaluate(async () => {
+      const { pushShapes } = await import('/src/play/shapes.js'),
+        { groundHeight } = await import('/src/world/terrain.js');
+      const g = longEbb.game,
+        { rays, sea } = g.world,
+        away = { x: 1e5, y: 0, z: 0 },
+        out = { left: 0, right: 0, wall: 0, wing: 0, n: 0, low: 1e9, slow: 1e9, fast: 0 };
+      let gliding = 0;
+      for (let i = 0; i < 9000; i++) {
+        rays.update(1 / 60, away, null, sea);
+        if (i % 20) continue;
+        for (const e of rays.each) {
+          out.n++;
+          if (e.turn > 0.05) out.right++;
+          if (e.turn < -0.05) out.left++;
+          if (e.power < 0.2) gliding++;
+          if (pushShapes(e, 2.5, [0], {})) out.wall++;
+          if (e.flock.rays.some((m) => m !== e && Math.hypot(m.x - e.x, (m.y - e.y) * 2.5, m.z - e.z) < (e.size + m.size) * 4.2)) out.wing++;
+          out.low = Math.min(out.low, e.y - Math.max(groundHeight(e.x, e.z), sea.level));
+          out.slow = Math.min(out.slow, e.speed);
+          out.fast = Math.max(out.fast, e.speed);
+        }
+      }
+      out.gliding = gliding / out.n;
+      // stood in the way of one: it goes round her
+      const e = rays.each[0],
+        her = { x: e.x + Math.cos(e.heading) * 14, y: e.y, z: e.z + Math.sin(e.heading) * 14 };
+      for (let i = 0; i < 240; i++) rays.update(1 / 60, her, null, sea);
+      out.fled = Math.hypot(e.x - her.x, e.y - her.y, e.z - her.z);
+      return out;
+    });
+    const share = (k) => r[k] / r.n;
+    say('rays turn both ways, each in its own time', Math.min(share('left'), share('right')) > 0.25, `${r.left} left, ${r.right} right of ${r.n}`);
+    say('they beat and glide by turns', r.gliding > 0.2 && r.gliding < 0.8, `gliding ${(r.gliding * 100).toFixed(0)}% of the time`);
+    say('they keep off ground, walls and one another', r.low > 3 && share('wall') < 0.003 && share('wing') < 0.02, JSON.stringify(r));
+    say('one that meets her turns away', r.fled > 18, `${r.fled.toFixed(0)} m off after four seconds`);
   }
   if (part === 'leaving') {
     // what a player does on the way from one lamp to the next: jump the railing with Space held, whistle, run along the lights

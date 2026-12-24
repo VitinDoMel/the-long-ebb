@@ -126,6 +126,8 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
         turn: rnd() * 6.28,
         reach: 8 + rnd() * 9,
         lift: rnd() * 11 - 3,
+        pace: (0.05 + rnd() * 0.11) * (rnd() < 0.35 ? -1 : 1), // round its elder, one way or the other
+        own: 0.75 + rnd() * 0.6, // each beats and bobs in its own time
         pos: new THREE.Vector3(),
         since: 9, // seconds since it last rang
         glow: 0,
@@ -213,23 +215,24 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
         stair = this.stairs[this.step][b.near],
         a = away ? stair : this.stray?.i === b.near ? this.stray.pos : this.stairs[this.from][b.near],
         z = away ? f.to : stair,
-        spin = time * (b.big ? 0 : 0.11) + b.turn,
-        reach = b.big ? 0 : b.reach;
+        spin = time * (b.big ? 0 : b.pace) + b.turn,
+        reach = b.big ? 0 : b.reach * (1 + 0.35 * Math.sin(time * 0.13 * b.own + b.turn * 2));
       b.pos.set(
         lerp(a.x, z.x, k) + Math.cos(spin) * reach,
         lerp(a.y, z.y, k) +
           (away ? arch(f.t) * f.high : Math.sin(Math.PI * k) * 60) +
-          (b.big ? 0 : b.lift) +
-          Math.sin(time * 0.8 + b.turn) * (b.near ? 0.45 : 0.1),
+          (b.big ? 0 : b.lift + Math.sin(time * 0.21 * b.own + b.turn * 3) * 2.5) +
+          Math.sin(time * 0.8 * b.own + b.turn) * (b.near ? 0.45 : 0.1),
         lerp(a.z, z.z, k) + Math.sin(spin) * reach,
       );
       b.since += dt;
       b.calm = ease(b.calm, away && b.big ? 1 : 0, 1.5, dt); // dimmer while someone stands on it, so its heart shows through
       b.glow = ease(b.glow, away || this.rung.has(b.near) ? 1 : 0, 3, dt);
       const pulse =
-        Math.sin(time * 1.7 + b.turn) * (away && b.big ? 0.015 : 0.045) - Math.cos(b.since * 13) * Math.exp(-b.since * 3.2) * (away ? 0.12 : 0.42);
+        Math.sin(time * 1.7 * b.own + b.turn) * (away && b.big ? 0.015 : 0.045) -
+        Math.cos(b.since * 13) * Math.exp(-b.since * 3.2) * (away ? 0.12 : 0.42);
       o.position.copy(b.pos);
-      o.rotation.set(Math.sin(time * 0.5 + b.turn) * 0.05, b.turn, Math.cos(time * 0.43 + b.turn) * 0.05);
+      o.rotation.set(Math.sin(time * 0.5 * b.own + b.turn) * 0.05, b.turn, Math.cos(time * 0.43 * b.own + b.turn) * 0.05);
       o.scale.set(b.size * (1 - pulse * 0.4), b.size * (1 + pulse), b.size * (1 - pulse * 0.4));
       o.updateMatrix();
       for (const m of [this.skin, this.heart]) {

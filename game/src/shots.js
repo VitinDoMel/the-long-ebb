@@ -126,12 +126,13 @@ const SCENES = {
     told(game, ['tam', 'quill', 'pell', 'bray']);
     crabAt(game, 296);
     const plan = underSail(game, { x: 376, z: 268, heading: 0.25, yaw: 0.7, wind: -0.9, zoom: 0.62, pitch: 0.08, aim: 'marrow' });
+    let step = 0;
     return {
       ...plan,
       steps: 112,
       each() {
         plan.each();
-        game.world.rays.escort(game.skiff, 1);
+        if (step++ < 60) game.world.rays.escort(game.skiff, 1); // alongside from the start, and then left to themselves
       },
     };
   },

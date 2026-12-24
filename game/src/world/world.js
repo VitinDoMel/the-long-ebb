@@ -103,7 +103,7 @@ export class World {
     this.puddles.update(eye, this.sea.level);
     this.wind.update(dt, eye);
     this.lighthouses.update(dt, time);
-    this.rays.update(dt, time, skiff);
+    this.rays.update(dt, focus, skiff, this.sea);
     this.whales.update(dt, this.sea.level, skiff);
     this.trails.update(dt);
   }

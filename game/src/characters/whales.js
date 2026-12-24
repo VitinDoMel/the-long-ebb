@@ -6,7 +6,7 @@ import { clamp, ease, lerp, smoothstep } from '../kit/random.js';
 
 const SIDES = 14,
   EVERY = 15, // seconds between one whale's leaps
-  PACE = 0.17, // of the circle each second; the same for all, so they never run into each other
+  PACE = 0.17, // of the circle each second, on the whole: the same for all, so none runs into another
   LEAP = 3.4; // seconds in the air and out again
 /** Along the body, nose first: [z, half width, height of the back, depth of the belly]. */
 const BODY = [
@@ -56,25 +56,25 @@ function flukes() {
   return f.group();
 }
 
-/** A mother, her sister and a calf. turn: where on the circle they start; first: seconds to their first leap. */
+/** A mother, her sister and a calf. turn: where on the circle they start; first: seconds to their first leap; own: how fast each rolls and beats. */
 const POD = [
-  { size: 1.7, turn: -0.83, reach: 41, first: 1.4 },
-  { size: 1.3, turn: -1.64, reach: 51, first: 5 },
-  { size: 0.75, turn: -2.33, reach: 45, first: 8.2 },
+  { size: 1.7, turn: -0.83, reach: 41, first: 1.4, own: 0.72 },
+  { size: 1.3, turn: -1.64, reach: 51, first: 5, own: 0.9 },
+  { size: 0.75, turn: -2.33, reach: 45, first: 8.2, own: 1.35 },
 ];
 
 export class Whales {
   constructor(scene) {
-    this.pod = POD.map(({ size, turn, reach, first }) => {
+    this.pod = POD.map((one) => {
       const root = new THREE.Group(),
         tail = flukes();
       tail.position.set(0, 0.2, 11.4);
       root.add(body(), tail);
-      root.scale.setScalar(size);
+      root.scale.setScalar(one.size);
       root.rotation.order = 'YXZ';
       root.visible = false;
       scene.add(root);
-      return { root, tail, size, turn, reach, first, depth: 0 };
+      return { ...one, root, tail, depth: 0 };
     });
     this.home = false; // true once the sea is back
     this.centre = { x: 0, z: 0 };
@@ -103,9 +103,12 @@ export class Whales {
   }
   swim(w, dt, level) {
     const at = w.root.position,
-      a = w.turn + this.clock * PACE,
-      x = this.centre.x + Math.cos(a) * w.reach,
-      z = this.centre.z + Math.sin(a) * w.reach;
+      t = this.clock,
+      // each dawdles and catches up in its own time, and swims now nearer, now wider
+      a = w.turn + t * PACE + Math.sin(t * w.own * 0.21) * 0.13,
+      reach = w.reach + Math.sin(t * w.own * 0.16 + w.turn) * 4,
+      x = this.centre.x + Math.cos(a) * reach,
+      z = this.centre.z + Math.sin(a) * reach;
     // where the water is thin they stay down
     w.depth = ease(w.depth, level - groundHeight(x, z) > 5 + w.size * 7 ? 1 : 0, 1.4, dt);
     w.root.visible = w.depth > 0.02;
@@ -113,15 +116,15 @@ export class Whales {
       u = since / LEAP,
       up = clamp(4 * u * (1 - u), 0, 1),
       leaping = u < 1 ? 1 : Math.max(1 - smoothstep(0, 1.6, since - LEAP), smoothstep(EVERY - 1.8, EVERY, since)),
-      roll = Math.sin(this.clock * 0.9 + w.turn);
+      roll = Math.sin(t * w.own + w.turn);
     const y = lerp(-2.2 + roll * 1.5, -9 + up * 19, leaping) * w.size;
     at.set(x, level + y - (1 - w.depth) * 16, z);
     w.root.rotation.set(
-      lerp(Math.cos(this.clock * 0.9 + w.turn) * 0.1, u < 1 ? 1.05 - u * 2.1 : 0.9 * (since > LEAP + 1.6 ? 1 : -1), leaping * 0.95),
+      lerp(Math.cos(t * w.own + w.turn) * 0.1, u < 1 ? 1.05 - u * 2.1 : 0.9 * (since > LEAP + 1.6 ? 1 : -1), leaping * 0.95),
       -a - Math.PI,
       u < 1 ? up * 0.5 : 0,
     );
-    w.tail.rotation.x = Math.sin(this.clock * 2.2 + w.turn) * 0.35;
+    w.tail.rotation.x = Math.sin(t * w.own * 2.4 + w.turn) * 0.35;
     const before = u - dt / LEAP;
     for (const edge of [0.2, 0.84]) if (before < edge && u >= edge && w.depth > 0.5) this.splashes.push({ x, y: level, z, size: w.size });
   }
