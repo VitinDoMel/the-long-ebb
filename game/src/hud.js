@@ -33,7 +33,8 @@ export class Hud {
     const j = v.journey, task = j.task(v.pos, v.target);
     this.set('#task h2', task.title); this.set('#task p', task.text);
     [...$('#lamps').children].forEach((el, i) => el.classList.toggle('lit', i < 6 ? j.places[LIGHTS[i].id].lit : j.done));
-    this.set('#tally', `<i></i>${j.kept} of 11 keepsakes<b></b>${j.warned} of 6 warned`);
+    // counted only once there is something to count, so a new player is not handed two riddles
+    this.show('#tally', j.kept + j.warned > 0); this.set('#tally', `<i></i>${j.kept} of 11 keepsakes<b></b>${j.warned} of 6 warned`);
     this.set('#lumens', `<i></i>${j.lumens}${j.done ? '' : `<small>/ ${j.cost}</small>`}`);
     const pull = v.skiff.fill;
     this.set('#sail', v.riding ? `<b>${Math.round(v.skiff.speed * 1.94)}</b> knots<br>${v.point}<u><i style="width:${Math.round(clamp(pull / 1.5, 0, 1) * 100)}%"></i></u>` : '');
@@ -55,6 +56,10 @@ export class Hud {
       if (p.kind === 'wonder') { g.moveTo(px, 60); g.lineTo(px + 13 * s, 60 + 13 * s); g.lineTo(px, 60 + 26 * s); g.lineTo(px - 13 * s, 60 + 13 * s); } else { g.moveTo(px, 58); g.lineTo(px + 9 * s, 58 + 9 * s); g.lineTo(px + 6 * s, 58 + 13 * s); g.lineTo(px + 11 * s, 58 + 36 * s); g.lineTo(px - 11 * s, 58 + 36 * s); g.lineTo(px - 6 * s, 58 + 13 * s); g.lineTo(px - 9 * s, 58 + 9 * s); }
       g.closePath(); g.stroke(); g.fill();
     }
+    // the skiff while on foot, and the nearest lumens while oil is short
+    const blip = (at, draw) => { const d = Math.hypot(at.x - v.pos.x, at.z - v.pos.z), a = Math.atan2(at.z - v.pos.z, at.x - v.pos.x), px = x(a); if (d < 9 || Math.abs(wrapAngle(a - v.yaw)) > span * 0.92) return; g.globalAlpha = fade(px); g.strokeStyle = '#33294a'; g.lineWidth = 4; g.beginPath(); draw(px); g.closePath(); g.stroke(); g.fill(); };
+    for (const [i, l] of [...v.drops.entries()].reverse()) { const s = i ? 0.8 : 1.15; g.fillStyle = i ? '#8ff7e6' : '#4df2e4'; blip(l, (px) => { g.moveTo(px, 58); g.bezierCurveTo(px + 5 * s, 58 + 12 * s, px + 11 * s, 58 + 16 * s, px + 10 * s, 58 + 24 * s); g.arc(px, 58 + 24 * s, 10 * s, 0, Math.PI); g.bezierCurveTo(px - 11 * s, 58 + 16 * s, px - 5 * s, 58 + 12 * s, px, 58); }); }
+    if (!v.riding) { g.fillStyle = '#ff6a4d'; blip(v.skiff.pos, (px) => { g.moveTo(px - 17, 84); g.lineTo(px + 17, 84); g.lineTo(px + 10, 96); g.lineTo(px - 10, 96); g.closePath(); g.moveTo(px, 58); g.lineTo(px + 14, 80); g.lineTo(px, 80); }); }
     const aimed = marks.find((m) => m.p === v.target); if (aimed) { g.globalAlpha = 1; g.font = '700 27px "Alegreya Sans SC"'; g.lineWidth = 6; g.strokeStyle = 'rgba(51,41,74,.85)'; g.fillStyle = '#fff'; const px = clamp(x(aimed.a), 90, W - 90) + 34; g.textAlign = 'left'; const t = `${Math.round(aimed.d)} m`; g.strokeText(t, px, 82); g.fillText(t, px, 82); }
     g.globalAlpha = 1; g.fillStyle = '#ff6a4d'; g.beginPath(); g.moveTo(mid - 10, 2); g.lineTo(mid + 10, 2); g.lineTo(mid, 16); g.fill();
   }

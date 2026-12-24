@@ -9,6 +9,7 @@ import { CameraRig, orbitShot } from './camera-rig.js';
 import { Spyglass } from './spyglass.js';
 import { Route } from './route.js';
 import { Chart } from './chart.js';
+import { FirstSteps } from './first-steps.js';
 import { World } from './world.js';
 import { groundHeight, groundNormal } from './terrain.js';
 import { pushOut } from './solids.js';
@@ -28,7 +29,7 @@ export class Game {
   * build() {
     yield* this.world.build();
     const s = this.world.scene;
-    this.traveller = new Traveller(s); this.skiff = new Skiff(s); this.rig = new CameraRig(this.camera); this.glass = new Spyglass(); this.route = new Route(s); this.chart = new Chart();
+    this.traveller = new Traveller(s); this.skiff = new Skiff(s); this.rig = new CameraRig(this.camera); this.glass = new Spyglass(); this.route = new Route(s); this.chart = new Chart(); this.steps = new FirstSteps(this.hud);
     this.fresh();
   }
   fresh() {
@@ -49,7 +50,7 @@ export class Game {
   aim(place) { this.target = place; this.route.plot(this.traveller.pos, place, this.world.sea); }
   begin() {
     this.mode = 'play'; this.rig.scene = null; this.rig.focus.copy(this.traveller.pos);
-    if (!this.journey.boarded) { this.hud.banner('Year eleven without a sea', 'Lantern Head', 'Six lamps are dark. Wake them, and the water will know the way home.', 5); this.hud.hint('Aunt Bask is on the bench. Your skiff is by the ramp: walk to it and press E.', 14); } else this.hud.banner('Back on course', placeById(this.target.id)?.name ?? 'The Long Ebb', '', 2.5);
+    if (!this.journey.boarded) { this.hud.banner('Year eleven without a sea', 'Lantern Head', 'Six lamps are dark. Wake them, and the water will know the way home.', 5); } else this.hud.banner('Back on course', placeById(this.target.id)?.name ?? 'The Long Ebb', '', 2.5);
   }
 
   update(dt, playing) {
@@ -91,11 +92,12 @@ export class Game {
       if (t.grounded) { this.stepClock += Math.hypot(t.vel.x, t.vel.z) * dt; if (this.stepClock > 1.15) { this.stepClock = 0; this.sound.play('step'); if (t.pos.y - groundHeight(t.pos.x, t.pos.z) < 0.2) w.trails.tread(t.pos.x, t.pos.z, t.heading); w.trails.puff(t.pos.x, t.pos.y + 0.1, t.pos.z, 0, 0.5, 0, 0.3, 0.6, 0, 0.3); } }
     }
     const hand = t.riding ? s.pos : t.pos, got = w.lumens.update(dt, this.time, hand, t.riding ? PICKUP.skiff : PICKUP.foot, w.sea);
-    if (got) { j.lumens += got; j.gathered += got; this.sound.play('lumen'); if (j.gathered <= 2) this.hud.hint('Lumens are lamp oil. Each lamp needs more than the last.', 6); if (j.lumens === j.cost && j.lit < 6) this.hud.hint('Enough to wake a lamp. Follow the lights, or press M and choose another.', 7); }
+    if (got) { j.lumens += got; j.gathered += got; this.sound.play('lumen'); if (j.lumens === j.cost && j.lit < 6) this.hud.hint('Enough to wake a lamp. Follow the lights, or press M and choose another.', 7); }
     const seen = this.glass.update(dt, this.aiming, this.camera, (id) => j.places[id].known);
     if (seen) { j.places[seen.id].known = true; this.sound.play('sight'); this.hud.banner('Sighted', seen.name, 'Marked on the chart.', 2.6); }
     if (this.aiming && i.click && this.glass.subject && j.places[this.glass.subject.place.id].known) { this.aim(this.glass.subject.place); this.sound.play('page'); }
     if (i.pressed('KeyR') && !t.riding && !this.calling) this.whistle();
+    this.steps.update(dt, j, t, s, this.target, w.wind); w.wind.settle(dt, j.lit > 0);
     const deed = this.deed(); this.hud.prompt('E', deed?.text); if (deed && i.pressed('KeyE')) deed.run?.();
   }
 
@@ -118,7 +120,7 @@ export class Game {
     if (boat < 5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
     return null;
   }
-  board() { const t = this.traveller; t.riding = true; t.gliding = false; this.rig.idle = 5; this.sound.play('cloak'); if (!this.journey.boarded) { this.journey.boarded = true; this.hud.hint('Hold W to fill the sail, A and D to steer. Straight into the wind you crawl; across it you fly. The white arrow on the small chart is the wind.', 12); } }
+  board() { const t = this.traveller; t.riding = true; t.gliding = false; this.rig.idle = 5; this.sound.play('cloak'); this.journey.boarded = true; this.hud.hintFor = 0; }
   stepOff() { const t = this.traveller, s = this.skiff; t.riding = false; t.place(s.pos.x - Math.sin(s.heading) * 2.4, s.pos.z + Math.cos(s.heading) * 2.4, s.heading); if (s.afloat) t.pos.y = this.world.sea.level - 1.2; t.pos.y = Math.min(t.pos.y, s.pos.y + 1.5); t.vel.copy(s.vel).multiplyScalar(0.4); }
   /** Tell someone the sea is coming back: they pay in lamp oil and a mark on the chart. */
   warn(one) {
@@ -157,9 +159,11 @@ export class Game {
     for (const w of j.drown(this.world.sea.level)) { this.sound.play('lost'); this.hud.banner('The tide has taken', w.name, `${w.keep} is the sea's again.`, 4); }
   }
   feel(e, on) { const p = on.pos; this.sound.play(e); if (e === 'land' || e === 'bump') { this.rig.shake = Math.max(this.rig.shake, e === 'bump' ? 1 : 0.35); this.world.trails.burst(p.x, p.y + 0.2, p.z, on === this.skiff ? 14 : 5, on === this.skiff ? 5 : 2, on === this.skiff ? 1.1 : 0.4, 0); } if (e === 'splash') this.world.trails.burst(p.x, p.y + 0.6, p.z, 26, 7, 0.9, 1); }
-  chartView() { const t = this.traveller; return { places: this.journey.places, route: this.route, foot: { x: t.pos.x, z: t.pos.z, heading: t.heading }, skiff: this.skiff.pos, crab: this.journey.crabMet || Math.hypot(this.world.crab.pos.x - t.pos.x, this.world.crab.pos.z - t.pos.z) < 260 ? this.world.crab.pos : null, target: this.target, wind: this.world.wind.angle }; }
+  chartView() { const t = this.traveller; return { places: this.journey.places, route: this.route, foot: { x: t.pos.x, z: t.pos.z, heading: t.heading }, skiff: this.skiff.pos, crab: this.journey.crabMet || Math.hypot(this.world.crab.pos.x - t.pos.x, this.world.crab.pos.z - t.pos.z) < 260 ? this.world.crab.pos : null, target: this.target, wind: this.world.wind.angle, drops: this.drops() }; }
+  /** Lumens worth pointing at: only while the next lamp still wants oil. */
+  drops() { return this.journey.lumens < this.journey.cost && !this.journey.done ? this.world.lumens.nearest(this.traveller.pos) : []; }
   hudView() {
     const s = this.skiff, off = Math.abs(wrapAngle(s.heading - this.world.wind.angle));
-    return { journey: this.journey, pos: this.traveller.pos, yaw: this.rig.yaw, wind: this.world.wind, route: this.route, sea: this.world.sea, skiff: s, riding: this.traveller.riding, target: this.target, point: off > 2.6 ? 'Into the wind: turn away' : off > 1.9 ? 'Close to the wind' : off > 0.7 ? 'Across the wind' : 'Running before it' };
+    return { journey: this.journey, pos: this.traveller.pos, yaw: this.rig.yaw, wind: this.world.wind, route: this.route, sea: this.world.sea, skiff: s, riding: this.traveller.riding, target: this.target, drops: this.drops(), point: off > 2.6 ? 'Into the wind: turn away' : off > 1.9 ? 'Close to the wind' : off > 0.7 ? 'Across the wind' : 'Running before it' };
   }
 }

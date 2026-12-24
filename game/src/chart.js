@@ -72,6 +72,7 @@ export class Chart {
     g.setTransform(s, 0, 0, s, W / 2 - cx * s, W / 2 - cz * s); g.drawImage(this.compose(), 0, 0);
     this.course(g, view, 3.4);
     for (const p of PLACES) { const st = view.places[p.id]; if (st.known) this.mark(g, p, st, view.target === p, 0.92, true); }
+    for (const l of view.drops) { g.beginPath(); g.ellipse(toMap(l.x), toMap(l.z), 4.6, 6.4, 0, 0, 7); g.fillStyle = '#25c4bd'; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.fill(); g.stroke(); }
     if (view.crab) this.glyph(g, toMap(view.crab.x), toMap(view.crab.z), 'crab', RED, 0.95);
     this.boat(g, toMap(view.skiff.x), toMap(view.skiff.z), 0.7); this.arrow(g, cx, cz, view.foot.heading, 0.85); g.restore();
   }

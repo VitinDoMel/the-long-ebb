@@ -4,13 +4,15 @@ import { groundHeight } from './terrain.js';
 import { noise, wrapAngle } from './random.js';
 import { air } from './atmosphere.js';
 
-const COUNT = 260, SEGS = 9;
+const COUNT = 260, SEGS = 9, USUAL = 0.35;
+/** Behind her on the way from Lantern Head to Penny Light, and gentle: a first sail should not end in a wall. */
+const FAIR = -2.1, GENTLE = 0.8;
 
 export class Wind {
   constructor(scene) {
     this.angle = 0.35; // the way it blows toward, 0 = east, PI/2 = south
-    this.base = 0.35;
-    this.strength = 1;
+    this.base = FAIR;
+    this.strength = 1; this.power = GENTLE;
     this.time = 0;
     this.dir = new THREE.Vector2(1, 0);
     const g = new THREE.BufferGeometry();
@@ -36,10 +38,12 @@ export class Wind {
     const n = noise((u - this.time * 17) / 170, v / 62);
     return 0.9 + Math.max(0, n) * 1.15 + Math.min(0, n) * 0.35;
   }
+  /** Fair for the first voyage; from the first lamp on it swings round to where it usually blows. */
+  settle(dt, begun) { const to = begun ? USUAL : FAIR; this.base += Math.max(-1, Math.min(1, to - this.base)) * Math.min(1, dt * 0.05); this.power += ((begun ? 1 : GENTLE) - this.power) * Math.min(1, dt * 0.1); }
   update(dt, eye) {
     this.time += dt;
     this.angle = this.base + noise(this.time / 95, 3.3) * 1.5 + noise(this.time / 23, 8.8) * 0.16;
-    this.strength = 1 + noise(this.time / 60, 1.1) * 0.25;
+    this.strength = (1 + noise(this.time / 60, 1.1) * 0.25) * this.power;
     this.dir.set(Math.cos(this.angle), Math.sin(this.angle));
     air.uWind.value.copy(this.dir).multiplyScalar(this.strength);
     const px = -this.dir.y, pz = this.dir.x;

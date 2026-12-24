@@ -21,7 +21,7 @@ export default async ({ page, open, snap }) => {
         step(); t += DT; stuck = s.speed < 0.8 ? stuck + DT : 0; if (stuck > 2.5 && back <= 0) { back = 1.4; stuck = 0; window.stucks = (window.stucks ?? 0) + 1; if (window.tell) { const q = window.GH, h = s.heading; note(`stuck at ${s.pos.x.toFixed(0)},${s.pos.z.toFixed(0)} y ${s.pos.y.toFixed(1)} ground ${q(s.pos.x, s.pos.z).toFixed(1)} ahead ${[2, 4, 8].map((d) => q(s.pos.x + Math.cos(h) * d, s.pos.z + Math.sin(h) * d).toFixed(1))} off ${off.toFixed(2)} fill ${s.fill.toFixed(2)} next ${p.x.toFixed(0)},${p.z.toFixed(0)}`); } }
         if (g.journey.lumens >= g.journey.cost && window.wantFuel) break;
       }
-      clear(); while (s.speed > 3 && t < limit + 9) { key('KeyS', true); step(); t += DT; } clear();
+      clear(); while (s.along > 2 && t < limit + 9) { key('KeyS', true); step(); t += DT; } clear();
       return { arrived: flat(s.pos, goal) <= stop + 8, t };
     };
     window.walk = (x, z, near = 0.7, limit = 60, run = true) => { const t = g.traveller; let c = 0; key('ShiftLeft', run); while (Math.hypot(t.pos.x - x, t.pos.z - z) > near && c < limit) { g.rig.yaw = Math.atan2(z - t.pos.z, x - t.pos.x); key('KeyW', true); step(); c += DT; } clear(); return Math.hypot(t.pos.x - x, t.pos.z - z) <= near; };
@@ -50,6 +50,7 @@ export default async ({ page, open, snap }) => {
     for (const leg of process.env.LEGS.split(',')) { await page.evaluate((leg) => { const [a, b] = leg.split('>').map((id) => window.PL.find((p) => p.id === id)); const g = longEbb.game; g.skiff.place(a.x + 26, a.z + 8, Math.atan2(b.z - a.z, b.x - a.x)); g.traveller.pos.copy(g.skiff.pos); const r = sailTo(b, 34, 150); window.log.push(`${leg}: ${r.arrived ? 'arrived' : 'NEVER ARRIVED'} in ${r.t.toFixed(0)} s`); }, leg); await done('leg'); }
     return;
   }
+  if (process.env.TELL) await page.evaluate(async () => { window.GH = (await import('/src/terrain.js')).groundHeight; window.tell = true; });
   if (process.env.FLOOD) {
     console.log(await page.evaluate(async (n) => { window.GH = (await import('/src/terrain.js')).groundHeight; window.tell = true; const g = longEbb.game; g.world.sea.setStep(6, true); board(); const out = [];
       for (const l of g.world.lumens.list.filter((q) => n.includes(q.id))) { g.skiff.place(l.x + 40, l.z + 30, 2.5); wait(1); const r = sailTo({ x: l.x, z: l.z, name: 'lumen', id: 'mark', kind: 'mark' }, 4, 40); out.push(`${l.id}: taken ${l.taken} at ${l.x.toFixed(0)},${(l.now ?? 0).toFixed(1)},${l.z.toFixed(0)} skiff ${g.skiff.pos.x.toFixed(0)},${g.skiff.pos.y.toFixed(1)},${g.skiff.pos.z.toFixed(0)} afloat ${g.skiff.afloat} v ${g.skiff.speed.toFixed(1)}`); }

@@ -8,7 +8,7 @@ const KEY = 'the-long-ebb/1';
 export class Journey {
   constructor() {
     this.places = Object.fromEntries(PLACES.map((p) => [p.id, { known: p.kind !== 'wonder', found: p.id === 'home', lit: false, kept: false, lost: false }]));
-    this.lumens = 0; this.gathered = 0; this.time = 0; this.gifts = new Set(); this.crabMet = false; this.told = 0; this.done = false; this.boarded = false; this.folk = {}; // who has been spoken to: 'warned' in time, or 'wet'
+    this.lumens = 0; this.gathered = 0; this.time = 0; this.gifts = new Set(); this.crabMet = false; this.told = 0; this.done = false; this.boarded = false; this.taught = []; this.folk = {}; // who has been spoken to: 'warned' in time, or 'wet'
   }
   get lit() { return LIGHTS.filter((l) => this.places[l.id].lit).length; }
   get kept() { return WONDERS.filter((w) => this.places[w.id].kept).length + (this.crabMet ? 1 : 0); }
@@ -39,12 +39,12 @@ export class Journey {
     if (this.done) return { title: 'The sea is home', text: 'Sail where you like. Every road is water now.' };
     if (this.lit === 6) return this.lumens < cost ? { title: 'The Mother Lamp', text: `Gather ${cost - this.lumens} more lumens, then sail home to Lantern Head` } : { title: 'The Mother Lamp', text: 'Sail home to Lantern Head and light it' };
     const aim = target && target.kind === 'light' && !this.places[target.id].lit ? target : this.nextLamp(pos);
-    if (this.lumens < cost) return { title: `Wake ${aim.name}`, text: `Gather ${cost - this.lumens} more lumen${cost - this.lumens > 1 ? 's' : ''} from the sea floor` };
+    if (this.lumens < cost) return { title: `Wake ${aim.name}`, text: `Gather ${cost - this.lumens} more lumen${cost - this.lumens > 1 ? 's' : ''}: the blue drops on the compass` };
     return { title: `Wake ${aim.name}`, text: 'Follow the lights, climb the stair, light the lamp' };
   }
   save(extra) {
     if (extra) this.extra = extra();
-    try { localStorage.setItem(KEY, JSON.stringify({ places: this.places, lumens: this.lumens, gathered: this.gathered, time: this.time, gifts: [...this.gifts], crabMet: this.crabMet, told: this.told, done: this.done, boarded: this.boarded, folk: this.folk, extra: this.extra })); } catch { /* private window: play on without saving */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ places: this.places, lumens: this.lumens, gathered: this.gathered, time: this.time, gifts: [...this.gifts], crabMet: this.crabMet, told: this.told, done: this.done, boarded: this.boarded, taught: this.taught, folk: this.folk, extra: this.extra })); } catch { /* private window: play on without saving */ }
   }
   static saved() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
   static forget() { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }

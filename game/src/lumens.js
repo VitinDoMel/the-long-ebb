@@ -20,6 +20,7 @@ export class Lumens {
       if (PLACES.some((p) => Math.hypot(p.x - x, p.z - z) < p.pad + 30) || groundHeight(x, z) > -8 || this.list.some((l) => Math.hypot(l.x - x, l.z - z) < 95) || roadAt(x, z) > 0) continue;
       put(x, z);
     }
+    for (const [x, z] of [[-66, 753], [-172, 665]]) put(x, z); // on the road to the first lamp
     const f = new Forge(130); f.shade = 0.12; f.layer = 'glow';
     f.ball('#a8fff0', 0, 0, 0, 0.34, 0.5, 0.34, 1).ring('#ffffff', 0, 0, 0, 0.72, 0.03, Math.PI / 2, 0, 0, 6.283, 18).ring('#7cf0ff', 0, 0, 0, 0.95, 0.022, Math.PI / 2 + 0.5, 0, 0, 6.283, 18);
     const m = dress(new THREE.MeshBasicMaterial({ vertexColors: true }), { key: 'lumen', glow: 'outgoingLight *= 1.7 + uNight;' });
@@ -32,6 +33,8 @@ export class Lumens {
     this.shafts.frustumCulled = false; this.shafts.renderOrder = 6; scene.add(this.shafts);
     this.o = new THREE.Object3D();
   }
+  /** The nearest few still lying about, for the compass and the small chart. */
+  nearest(pos, most = 3, reach = 340) { return this.list.filter((l) => !l.taken && Math.hypot(l.x - pos.x, l.z - pos.z) < reach).sort((a, b) => Math.hypot(a.x - pos.x, a.z - pos.z) - Math.hypot(b.x - pos.x, b.z - pos.z)).slice(0, most); }
   /** Returns how many were gathered this frame. */
   update(dt, time, hand, reach, sea) {
     let got = 0; const o = this.o;
