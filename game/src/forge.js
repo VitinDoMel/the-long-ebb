@@ -96,6 +96,8 @@ export class Forge {
     for (let i = 0; i < ribs; i++) this.quad(paints[Math.min(ribs - 1, ribs - 1 - i)], last[i], last[i + 1], last[2 * ribs - 1 - i], last[2 * ribs - i]);
     return this;
   }
+  /** Take in everything another forge has made. */
+  pour(other) { for (const k of Object.keys(this.layers)) for (const a of ['p', 'c']) { const to = this.layers[k][a]; for (const v of other.layers[k][a]) to.push(v); } return this; }
   geometry(layer = this.layer) {
     const { p, c } = this.layers[layer];
     if (!p.length) return null;

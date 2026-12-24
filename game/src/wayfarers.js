@@ -7,7 +7,7 @@ import { ease, wrapAngle } from './random.js';
 
 /** at: metres from the place they keep. shows: the place they put on your chart. */
 export const FOLK = [
-  { id: 'tam', name: 'Tam Oddy', trade: 'Lamplighter of Undertown', by: 'undertown', at: [3.4, -7], coat: '#c4473a', hat: 'cap', skin: '#e0ab84', shows: 'minnow',
+  { id: 'tam', name: 'Tam Oddy', trade: 'Lamplighter of Undertown', by: 'undertown', at: [3.2, -13], coat: '#c4473a', hat: 'cap', skin: '#e0ab84', shows: 'minnow',
     warned: 'The tide? Here? I have only just got the street lit. Well, a lamplighter knows when to walk. Take my spare oil. There is a brass boat asleep in the Gut, south of here.', home: 'Eleven lamps down there, all burning under water. I can see them from the pier.' },
   { id: 'quill', name: 'Sister Quill', trade: 'Counter of Pearls', by: 'pearls', at: [-5, 15], coat: '#6d4c86', hat: 'hood', skin: '#8d5a44', shows: 'hourglass',
     warned: 'Four hundred and six, four hundred and seven... You have made me lose count, so I may as well leave. Go through the coral hourglass on your way: it is the short road.', home: 'I have started again from one. There is no hurry now.' },

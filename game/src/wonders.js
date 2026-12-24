@@ -1,6 +1,7 @@
 // The ten wonders of the sea floor, each modelled by its own function, with the places a traveller can stand on them.
 import * as THREE from 'three';
 import { Forge } from './forge.js';
+import { trimUndertown } from './undertown-trim.js';
 import { WONDERS } from './places.js';
 import { addPost, addBlock } from './solids.js';
 import { groundHeight } from './terrain.js';
@@ -171,7 +172,7 @@ function pearlBeds(f, p, y) {
 }
 
 function undertownStreet(f, p, y) {
-  const r = f.random, walls = ['#7fa8a6', '#d98f7c', '#e8c98f', '#8c7fae', '#c9d0c0'];
+  const r = f.random, walls = ['#7fa8a6', '#d98f7c', '#e8c98f', '#8c7fae', '#c9d0c0'], houses = [];
   for (let i = 0; i < 12; i++) {
     const s = i % 2 ? 1 : -1, z = -42 + Math.floor(i / 2) * 16 + r() * 3, x = s * (13 + r() * 3), w = 9 + r() * 3, h = 7 + r() * 8, d = 10 + r() * 3, lean = (r() - 0.5) * 0.12;
     f.at(x, -1.2, z, lean, s * 0.06, lean, () => {
@@ -182,6 +183,7 @@ function undertownStreet(f, p, y) {
       for (const wz of [-3, 3]) for (let wy = 4; wy < h; wy += 4) f.on(r() < 0.45 ? 'glow' : 'solid', () => f.box(r() < 2 && f.layer === 'glow' ? '#ffcf7a' : '#3b3f66', -s * w / 2, wy + 0.6, wz, 0.3, 1.9, 1.5));
       f.box('#7d5340', w * 0.25, h + 4, -d * 0.2, 1.3, 4, 1.3);
     });
+    houses.push({ x, z, w, h, d, lean, s, i });
     addBlock(p.x + x, p.z + z, w, d, s * 0.06, y - 3, y + h);
   }
   // the chapel at the end of the street, its bell still hung
@@ -193,6 +195,7 @@ function undertownStreet(f, p, y) {
   });
   addBlock(p.x, p.z - 55, 14, 21, 0, y - 3, y + 14);
   for (let k = 0; k < 6; k++) { const z = -40 + k * 16, s = k % 2 ? 1 : -1; f.beam(IRON, [s * 5.4, -1, z], [s * 5.4, 5, z + 0.2], 0.16, 0.12, 5).on('glow', () => f.ball('#8ff0e0', s * 5.4, 5.5, z + 0.2, 0.5, 0.7, 0.5)); }
+  f.pour(trimUndertown(houses));
 }
 
 const BUILDERS = { marigold: marigoldFerry, grandmother: grandmotherWhale, anchors: threeAnchors, choir: bellChoir, kelpwood: kelpwoodForest, hourglass: hourglassArch, boats: ladderOfBoats, minnow: brassMinnow, pearls: pearlBeds, undertown: undertownStreet };
