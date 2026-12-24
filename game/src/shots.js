@@ -153,19 +153,30 @@ const SCENES = {
       },
     };
   },
-  /** Morning on Gannet's Tooth, oiled and still dark: the light of a lamp far off, sent from glass to glass until it finds the eye. */
+  /** The last lamp but home, the sea nearly back and the sun going into it: light sent from glass to glass until it finds the eye. */
   mirrors(game) {
-    setHour(9);
-    veteran(game, ['penny', 'marrow', 'candle', 'stilt'], ['marigold', 'grandmother', 'hourglass', 'boats', 'anchors']);
+    setHour(18.7);
+    veteran(game, ['penny', 'marrow', 'candle', 'stilt', 'far'], ['marigold', 'grandmother', 'hourglass', 'boats', 'anchors']);
     game.journey.lumens = 3;
     told(game, ['tam', 'quill', 'pell']);
     game.journey.places.tooth.oiled = true;
     const work = game.world.works.get('tooth'),
       { x, z } = work.spot(0.1, work.l.R + 1.4),
-      yaw = work.back - 1.7;
+      moored = work.spot(-1.76, 118);
     // two are set right already, and the third is hers to turn
     work.mirrors[0].step = work.mirrors[1].step = 0;
-    return onFoot(game, { x, z, y: work.l.top + 0.05, heading: yaw, yaw, pitch: 0.36, zoom: 1.8, aim: 'tooth', steps: 90 });
+    game.skiff.place(moored.x, moored.z, work.back + 2.6);
+    return onFoot(game, {
+      x,
+      z,
+      y: work.l.top + 0.05,
+      heading: work.back - 1.7,
+      yaw: work.back - 2.3,
+      pitch: 0.18,
+      zoom: 1.6,
+      aim: 'tooth',
+      steps: 90,
+    });
   },
   /** Five lamps lit, just after sundown: cloak open over the moon bells' stair, three of the seven already rung. */
   glide(game) {
