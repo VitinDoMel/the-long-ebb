@@ -48,7 +48,7 @@ export default async ({ page, open, snap }) => {
     [3, 'The Mother Lamp'],
     [8.6, 'Everyone is home'],
     [12.4, 'Everyone is home'],
-    [16, 'They came back for her'],
+    [16, 'Everyone is home'], // the words are put away for the first leap
     [19, 'They came back for her'],
     [23.5, 'They came back for her'],
   ]) {
