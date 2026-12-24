@@ -92,11 +92,12 @@ function start(resume) {
   input.grab();
   if (resume) game.restore(Journey.saved());
   else Journey.forget();
-  game.begin();
+  game.begin(!resume && $('#guided input').checked);
   surface.focus();
 }
 function setPause(on) {
   paused = on;
+  $('#guide').textContent = game.journey.guided ? 'Find my own way' : 'Let the lights guide me';
   hud.show('#pause', on);
   if (!on) {
     input.grab();
@@ -106,6 +107,7 @@ function setPause(on) {
 $('#begin').onclick = () => start(false);
 $('#resume').onclick = () => start(true);
 $('#pause').onclick = () => setPause(false);
+$('#guide').onclick = () => game.guide(!game.journey.guided); // the click goes on to close the page
 surface.addEventListener('mousedown', () => {
   if (game.mode === 'play' && !chartOpen && !input.locked && !shot) input.grab();
 });
@@ -142,7 +144,7 @@ function present(dt) {
     '#glassnote',
     game.aiming
       ? g
-        ? `${game.journey.places[g.place.id].known ? g.place.name : 'Hold steady'}\n${Math.round(g.far)} m${game.journey.places[g.place.id].known ? ', click to plot a course' : ''}`
+        ? `${game.journey.places[g.place.id].known ? g.place.name : 'Hold steady'}\n${Math.round(g.far)} m${game.journey.places[g.place.id].known ? ', click to make for it' : ''}`
         : 'Find a shape on the horizon'
       : '',
   );

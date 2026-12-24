@@ -6,7 +6,7 @@ import { groundHeight } from '../world/terrain.js';
 import { ease, wrapAngle } from '../kit/random.js';
 
 /**
- * at: metres from the place they keep. shows: the place they put on your chart.
+ * at: metres from the place they keep. shows, lamp: the places they put on your chart, and `points` the way there in words.
  * hill: where and how they stand for the homecoming: metres along the row and towards the sea, lamp arm, and how much they bounce.
  */
 export const FOLK = [
@@ -23,6 +23,8 @@ export const FOLK = [
     shows: 'minnow',
     warned:
       'The tide? Here? I have only just got the street lit. Well, a lamplighter knows when to walk. Take my spare oil. There is a brass boat asleep in the Gut, south of here.',
+    lamp: 'far',
+    points: 'Due east of our chapel stands the Far Keeper, the tallest of the six.',
     home: ['Eleven lamps down there, all burning under water. I can see them from the pier.', 'I trimmed yours. It smoked.'],
   },
   {
@@ -38,6 +40,8 @@ export const FOLK = [
     shows: 'hourglass',
     warned:
       'Four hundred and six, four hundred and seven... You have made me lose count, so I may as well leave. Go through the coral hourglass on your way: it is the short road.',
+    lamp: 'tooth',
+    points: "South-east of these beds is Gannet's Tooth, on its rock.",
     home: ['I have started again from one. There is no hurry now.', 'Ninety. Do not speak to me.'],
   },
   {
@@ -52,6 +56,8 @@ export const FOLK = [
     skin: '#c98a62',
     shows: 'pearls',
     warned: 'She will float again? Then I should be ashore to salute her. Mind the clams to the east, they shut without a word.',
+    lamp: 'candle',
+    points: 'West of my boat, a little to the north, is Candlewick, dripping like a guttered candle.',
     home: ['She lifted her nose when the water came. I saw it. I did.', 'I saluted. Somebody ought to.'],
   },
   {
@@ -67,6 +73,8 @@ export const FOLK = [
     shows: 'kelpwood',
     warned:
       'Hear that flat one? Water will bring it up a half tone. I will listen from the hill. North of The Stilt the kelp has turned to stone: knock on it, it is an E.',
+    lamp: 'stilt',
+    points: 'And go north-west along the salt road if you want The Stilt, up on its iron legs.',
     home: ['All forty in tune. You only had to add a sea.', 'Listen. That low one is new.'],
   },
   {
@@ -81,6 +89,8 @@ export const FOLK = [
     skin: '#e0ab84',
     shows: 'grandmother',
     warned: 'I came for one plank and stayed nine years. Tell the whale I said goodbye: she lies where the roads cross, and she is good shelter.',
+    lamp: 'candle',
+    points: 'Candlewick is north-east of the trees, by the way, all wax and drips.',
     home: ['Made you a spoon. It floats, I tried it.', 'Now I am making a fork.'],
   },
   {
@@ -96,6 +106,8 @@ export const FOLK = [
     shows: 'undertown',
     warned:
       'I have watched for the water every morning, and it comes from behind me, with you. There is a whole town in the north channel. Go before it goes.',
+    lamp: 'far',
+    points: 'From up here I see the Far Keeper, north-west, past everything.',
     home: ['I still look every morning. It is still there.', 'A ray went by at breakfast. It looked back.'],
   },
 ];

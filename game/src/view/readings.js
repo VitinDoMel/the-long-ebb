@@ -2,7 +2,8 @@
 import { wrapAngle } from '../kit/random.js';
 
 /** Lumens worth pointing at: only while the next lamp still wants oil. */
-export const drops = ({ journey: j, world, traveller }) => (j.lumens < j.cost && !j.done ? world.lumens.nearest(traveller.pos) : []);
+export const drops = ({ journey: j, led, world, traveller }) =>
+  j.lumens < j.cost && !j.done ? world.lumens.nearest(traveller.pos, 3, led ? 340 : 170) : [];
 
 export function chartView(game) {
   const { traveller: t, journey, world, skiff, route, target } = game,
@@ -33,6 +34,9 @@ export function hudView(game) {
     skiff,
     riding: traveller.riding,
     target,
+    led: game.led,
+    time: game.time,
+    crest: game.surge.clock >= 0 && game.surge.clock < 24 ? game.surge.crest(game) : null,
     drops: drops(game),
     point: off > 2.6 ? 'Into the wind: turn away' : off > 1.9 ? 'Close to the wind' : off > 0.7 ? 'Across the wind' : 'Running before it',
   };

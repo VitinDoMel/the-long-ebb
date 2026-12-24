@@ -18,11 +18,14 @@ import { GroundMesh } from './ground-mesh.js';
 import { Flora } from './flora.js';
 import { Loose } from '../play/loose.js';
 import { layCargo } from './cargo.js';
+import { buildWorks } from '../landmarks/works.js';
 import { TideLitter } from './tide-litter.js';
 import { Trails } from './trails.js';
 import { Puddles } from './puddles.js';
 import { turnSky, air } from './atmosphere.js';
 import { makeSky } from './sky.js';
+
+const OMEN = new THREE.Color('#a4561f');
 
 export class World {
   constructor() {
@@ -34,6 +37,7 @@ export class World {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.35;
     Object.assign(this.sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 620 });
+    this.omen = 0; // 0..1, how much the sky says that a surge is coming
     this.hearth = 0; // least light the lantern gives, whatever the hour
     this.reach = 1; // how far detail is drawn: slow machines lower it
     this.lantern = new THREE.PointLight(0xffb866, 0, 26, 1.4); // Oona's own light, brighter as the day goes
@@ -53,6 +57,7 @@ export class World {
     this.loose = new Loose();
     this.litter = new TideLitter(s, this.loose);
     layCargo(s, this.loose);
+    this.works = buildWorks(this.lighthouses, this.loose);
     this.flora = new Flora(s);
     for (const t of this.flora.plant(this.loose)) yield [0.8 + t * 0.12, 'Drying the coral'];
     const growth = s.children.slice(sand);
@@ -75,6 +80,13 @@ export class World {
   update(dt, time, eye, focus, skiff = null, clockRate = 1) {
     air.uTime.value = time;
     turnSky(dt * clockRate, this.sun, this.hemi);
+    // before a surge the light goes the colour of old brass
+    for (const [u, k] of [
+      [air.uBand, 0.75],
+      [air.uHorizon, 0.55],
+      [air.uZenith, 0.6],
+    ])
+      u.value.lerp(OMEN, k * this.omen);
     const d = air.uSunDir.value,
       snap = (240 / 4096) * 8;
     const fx = Math.round(focus.x / snap) * snap,

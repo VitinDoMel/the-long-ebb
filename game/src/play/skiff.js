@@ -142,6 +142,7 @@ export class Skiff {
     this.song = 0; // 0..1, how far the lights of the course are helping
     this.airTime = 0;
     this.events = [];
+    this.adrift = false; // torn loose by a surge: deaf to the whistle until someone climbs aboard
     this.root = new THREE.Group();
     this.body = new THREE.Group();
     this.root.add(this.body);
@@ -354,7 +355,7 @@ export class Skiff {
   }
   /** Rest the parked skiff on whatever is under it. */
   idle(dt, wind, sea) {
-    this.update(dt, { steer: 0, sheet: false, brake: true, hop: false }, wind, sea);
+    this.update(dt, { steer: 0, sheet: false, brake: !this.adrift, hop: false }, wind, sea);
     if (this.along < 0) {
       this.vel.x = 0;
       this.vel.z = 0;

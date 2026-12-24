@@ -1,5 +1,6 @@
 // The gazetteer: every named place on the chart, what it is, what it keeps, and the old salt roads between them.
 // x grows east, z grows south. `pad` is the flat ground laid under a place, `rise` its height above the old sea line.
+// `under` is the tide that closes over a place; without it, five metres of water does.
 export const HOME = { id: 'home', kind: 'home', name: 'Lantern Head', x: 20, z: 905, pad: 62, rise: 9 };
 
 export const LIGHTS = [
@@ -122,6 +123,7 @@ export const WONDERS = [
     reach: 42,
     spot: [8, 8],
     deep: true,
+    under: -48,
     keep: "Captain's Last Air",
     gift: 'tale',
     tale: 'A bottle, corked, labelled in pencil: "Good air. Save it for someone."',
@@ -137,6 +139,7 @@ export const WONDERS = [
     reach: 48,
     spot: [0, 10],
     deep: true,
+    under: -41,
     keep: 'Black Pearl',
     gift: 'lens',
     tale: 'The clams closed on the last of the sea and will not say where it went. Ground fine, the pearl makes a longer glass for your spyglass.',
@@ -152,6 +155,7 @@ export const WONDERS = [
     reach: 66,
     spot: [0, -40],
     deep: true,
+    under: -48,
     keep: 'Key to a Front Door',
     gift: 'tale',
     tale: 'A whole street the sea took a hundred years ago, given back for one dry season. The doors still open.',

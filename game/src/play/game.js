@@ -5,6 +5,7 @@ import { HOME, LIGHTS, WONDERS, placeById } from '../places.js';
 import { PICKUP, TIDES, EDGE } from '../config.js';
 import { Homecoming, lastWord, Portrait } from './homecoming.js';
 import { Skiff } from './skiff.js';
+import { Surge } from './surge.js';
 import { Talk, pagesOf } from './talk.js';
 import { Traveller } from './traveller.js';
 import { World } from '../world/world.js';
@@ -24,7 +25,9 @@ import { lerp, wrapAngle } from '../kit/random.js';
 const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
   'Sail across the wind, not into it. The white streaks show you where it blows.',
-  'Every lamp brings the water up, and the low places go under first. Look before you light.',
+  'Old Marrow is the next, if you ask me. North-east of this hill and a good way east of the stranded ferry, standing in a ring of whalebone. It used to hum.',
+  'Every lamp brings the water up, and the low places go under first. The skiff will carry one thing from the deep between two lamps, no more. So choose.',
+  'When the water goes out too fast and the bell tolls, it is coming back higher. Be up, or be aboard.',
   'Moon bells follow the edge of the water. I rang all seven once, and the last one took me home.',
   'From the top of any lamp you can see half the world. Use your glass.',
 ];
@@ -64,7 +67,7 @@ export class Game {
     this.freeze = 0;
     this.stepClock = 0;
     this.saveClock = 0;
-    this.risk = false;
+    this.stumped = 0; // seconds beside a machine that is getting nowhere
   }
   *build() {
     yield* this.world.build();
@@ -85,6 +88,7 @@ export class Game {
   /** A new journey: Oona outside her door, the skiff at the ramp, the tide far out. */
   fresh() {
     this.journey = new Journey();
+    this.surge = new Surge();
     this.traveller.place(HOME.x + 3, HOME.z - 40, -Math.PI / 2);
     this.skiff.place(HOME.x - 5, HOME.z - 44, -Math.PI / 2 - 0.35);
     this.rig.yaw = -Math.PI / 2 - 0.1;
@@ -120,7 +124,7 @@ export class Game {
       this.skiff.sailed = e.sailed;
     }
     this.useGifts();
-    this.aim(j.nextLamp(this.traveller.pos));
+    this.lead();
   }
   /** What the save needs beyond the journey itself: positions, the inked chart, lumens already taken. */
   extra() {
@@ -144,19 +148,36 @@ export class Game {
     this.traveller.cloak = g.has('cloak') ? 1.5 : 1;
     this.glass.power = g.has('lens') ? 1.7 : 1;
   }
-  /** Plot a course to a place and light the way there. */
+  /** Mark a place to make for. The lights go there too, but only for the first lamp or on a guided journey. */
   aim(place) {
     this.target = place;
-    this.route.plot(this.traveller.pos, place, this.world.sea);
+    this.route.plot(this.traveller.pos, this.led ? place : null, this.world.sea);
+  }
+  get led() {
+    return this.journey.guided || !this.journey.lit;
+  }
+  /** What to make for next, when it is not the player's to find out. */
+  lead() {
+    const j = this.journey;
+    this.aim(this.led || j.lit === 6 ? j.nextLamp(this.traveller.pos) : null);
   }
   /** Leave the title screen and start playing. */
-  begin() {
+  begin(guided = this.journey.guided) {
     this.mode = 'play';
+    if (guided) this.guide(true);
     this.rig.scene = null;
     this.rig.focus.copy(this.traveller.pos);
     if (!this.journey.boarded) {
       this.hud.banner('Year eleven without a sea', 'Lantern Head', 'Six lamps are dark. Wake them, and the water will know the way home.', 5);
-    } else this.hud.banner('Back on course', placeById(this.target.id)?.name ?? 'The Long Ebb', '', 2.5);
+    } else this.hud.banner('Back on course', placeById(this.target?.id)?.name ?? 'The Long Ebb', '', 2.5);
+  }
+
+  /** Guided: every lamp on the chart from the start, lights to the next one, and each thing explained as it comes up. */
+  guide(on) {
+    const j = this.journey;
+    j.guided = on;
+    if (on) for (const l of LIGHTS) j.places[l.id].known = true;
+    this.lead();
   }
 
   /** One step of everything: play, then the camera, the world, sounds and what Oona notices. */
@@ -168,6 +189,8 @@ export class Game {
     this.time += dt;
     if (playing) j.time += dt;
     w.crab.move(dt);
+    if (playing && this.freeze <= 0) this.surge.update(dt, this);
+    w.omen = this.surge.omen;
     this.rideBell(dt);
     if (playing && this.freeze <= 0) this.act(dt);
     else {
@@ -226,7 +249,7 @@ export class Game {
     const knock = Math.max(0, ...w.loose.knocks.splice(0));
     if (knock) this.sound.knock(knock);
     w.keepsakes.update(this.time, j, w.sea);
-    for (const one of w.folk.update(dt, this.time, on.pos, j, w.sea.level))
+    for (const one of w.folk.update(dt, this.time, on.pos, j, w.sea.tide))
       this.hud.banner('Got out with wet boots', one.name, 'Nobody had said the sea was coming.', 3.6);
     for (const e of [...t.events.splice(0), ...s.events.splice(0)]) this.feel(e, on);
     for (const f of w.crab.stomps.splice(0)) {
@@ -256,7 +279,7 @@ export class Game {
       bells: Math.max(0, 1 - Math.hypot(on.pos.x - choir.x, on.pos.z - choir.z) / 190),
       shore: 1 - Math.min(1, Math.abs(on.pos.y - w.sea.level) / 14),
     });
-    if (Math.abs(this.chart.level - w.sea.level) > 1.6 || (!w.sea.rising && this.chart.level !== w.sea.level)) this.chart.paint(w.sea.level, j.step);
+    if (Math.abs(this.chart.level - w.sea.tide) > 1.6 || (!w.sea.rising && this.chart.level !== w.sea.tide)) this.chart.paint(w.sea.tide, j.step);
     if (playing) {
       this.notice(on.pos);
       this.saveClock += dt;
@@ -324,7 +347,7 @@ export class Game {
       j.lumens += got;
       j.gathered += got;
       this.sound.play('lumen');
-      if (j.lumens === j.cost && j.lit < 6) this.hud.hint('Enough to wake a lamp. Follow the lights, or press M and choose another.', 7);
+      if (j.lumens === j.cost && j.lit < 6) this.hud.hint(this.led ? 'Enough to wake a lamp. Follow the lights.' : 'Oil enough for a lamp.', 5);
     }
     const seen = this.glass.update(dt, this.aiming, this.camera, (id) => j.places[id].known);
     if (seen) {
@@ -341,7 +364,8 @@ export class Game {
       this.whistled = false;
       if (!t.riding) this.findBerth();
     }
-    this.steps.update(dt, j, t, s, this.target, w.wind);
+    this.runWorks(dt);
+    this.steps.update(dt, this);
     w.wind.settle(dt, j.lit > 0);
     this.talk.update(t.pos);
     const deed = this.talk.on ? null : this.deed();
@@ -351,6 +375,55 @@ export class Game {
     else deed?.run?.();
   }
 
+  /** What waking the next lamp will cost those who live low. */
+  price() {
+    const j = this.journey,
+      risk = j.atRisk(),
+      folk = this.world.folk.unwarned(j, j.nextTide),
+      named = risk.filter((r) => j.places[r.id].known).map((r) => r.name),
+      rest = risk.length - named.length;
+    if (rest) named.push(rest > 1 ? `${rest} things unseen` : 'something unseen');
+    return (
+      (named.length ? `. The tide will take ${named.length > 3 ? `${risk.length} wonders` : named.join(' and ')}` : '') +
+      (folk.length ? `. ${folk.length > 1 ? `${folk.length} people have` : 'Someone has'} not been warned` : '')
+    );
+  }
+  /** The oil goes in; now the lamp's own machine has to be got going. */
+  pour(l) {
+    this.journey.pour(l.place);
+    this.sound.play('found');
+    l.lamp.ember = 0.2;
+    this.stumped = this.journey.guided ? 26 : 0;
+  }
+  /** Every oiled lamp's machine runs, wherever she is; the one she is working at may wake. */
+  runWorks(dt) {
+    const w = this.world,
+      j = this.journey,
+      t = this.traveller;
+    for (const [id, work] of w.works) {
+      const { oiled, lit } = j.places[id];
+      if (!oiled || lit) continue;
+      const was = work.done,
+        near = Math.hypot(work.l.place.x - t.pos.x, work.l.place.z - t.pos.z) < 60;
+      const woke = work.update(dt, {
+        pos: t.pos,
+        traveller: t,
+        held: this.input.down('KeyE') && !t.riding,
+        wind: w.wind,
+        sound: this.sound,
+        trails: w.trails,
+        lit: w.lighthouses.list.filter((o) => j.places[o.place.id].lit).map((o) => new THREE.Vector3(o.place.x, o.top + 2.7, o.place.z)),
+      });
+      work.l.lamp.ember = 0.2 + work.done * 0.6;
+      if (woke) return this.lightLamp(work.l);
+      if (!near) continue;
+      this.stumped = Math.abs(work.done - was) > 1e-4 && work.done > was ? 0 : this.stumped + dt;
+      if (this.stumped > 32) {
+        this.stumped = -30;
+        this.hud.hint(work.nudge, 9);
+      }
+    }
+  }
   /** Everyone and everything upright that she cannot walk through though it moves: { pos, r, tall }. */
   *company() {
     const { skiff: s, world: w } = this,
@@ -369,21 +442,25 @@ export class Game {
       j = this.journey,
       p = t.pos;
     const box = !t.riding && w.keepsakes.list.find((k) => k.group.visible && k.pos.distanceTo(p) < 3.4);
-    if (box) return { text: 'Open the box', run: () => this.openBox(box.place) }; // first, or a passing crab would take the key
+    if (box)
+      return box.place.deep && j.laden
+        ? { text: 'The skiff carries one thing from the deep to a tide, and she has it' }
+        : { text: box.place.deep ? 'Take it: the only thing from the deep until the next lamp' : 'Open the box', run: () => this.openBox(box.place) }; // first, or a passing crab would take the key
     const crab = Math.hypot(w.crab.pos.x - p.x, w.crab.pos.z - p.z) < 26 && !j.crabMet;
     if (crab) return { text: "Ring Old Tenement's bell", run: () => this.ringCrab() };
     if (t.riding) return s.speed < 9 ? { text: 'Step off', run: () => this.stepOff() } : null;
     for (const l of w.lighthouses.list) {
       if (Math.hypot(l.place.x - p.x, l.place.z - p.z) > l.R + 5 || Math.abs(p.y - l.top) > 2.4 || j.places[l.place.id].lit) continue;
       if (l.place === HOME && j.lit < 6) return { text: `The Mother Lamp waits for ${6 - j.lit} more` };
-      const risk = j.atRisk(),
-        folk = w.folk.unwarned(j, j.nextTide),
-        price =
-          (risk.length ? `. The tide will take ${risk.map((r) => (j.places[r.id].known ? r.name : 'something unseen')).join(' and ')}` : '') +
-          (folk.length ? `. ${folk.length > 1 ? `${folk.length} people have` : 'Someone has'} not been warned` : '');
-      return j.canLight(l.place)
-        ? { text: `Wake ${l.place === HOME ? 'the Mother Lamp' : l.place.name} with ${j.cost} lumens${price}`, run: () => this.lightLamp(l) }
-        : { text: `${l.place.name} needs ${j.cost - j.lumens} more lumens` };
+      if (j.places[l.place.id].oiled) break;
+      if (!j.canPour(l.place)) return { text: `${l.place.name} needs ${j.cost - j.lumens} more lumens` };
+      return l.place === HOME
+        ? { text: `Wake the Mother Lamp with ${j.cost} lumens${this.price()}`, run: () => (j.pour(HOME), this.lightLamp(l)) }
+        : { text: `Pour ${j.cost} lumens into ${l.place.name}${this.price()}`, run: () => this.pour(l) };
+    }
+    for (const [id, work] of w.works) {
+      const does = j.places[id].oiled && !j.places[id].lit && Math.abs(p.y - work.l.top) < 3 && work.deed(p);
+      if (does) return does;
     }
     const one = this.listener(p),
       boat = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
@@ -400,6 +477,7 @@ export class Game {
     this.rig.idle = 5;
     this.sound.play('cloak');
     this.journey.boarded = true;
+    this.skiff.adrift = false;
     this.hud.hintFor = 0;
   }
   /** Step out beside the skiff, or drop into the water next to it. */
@@ -424,7 +502,11 @@ export class Game {
     }
     if (!one || !this.talk.fresh(one.id)) return null;
     const warns = !j.folk[one.id],
-      says = warns ? one.warned : one.away ? ['Go on, I am packing.'][j.said[one.id] ?? 0] : one.home[j.said[`${one.id} at home`] ?? 0];
+      says = warns
+        ? `${one.warned} ${one.points}`
+        : one.away
+          ? ['Go on, I am packing.'][j.said[one.id] ?? 0]
+          : one.home[j.said[`${one.id} at home`] ?? 0];
     return says ? { id: one.id, name: one.name, trade: one.trade, pos: one.root.position, says, warns, one } : null;
   }
   /** Hear them out. The first word to someone on the sea floor is the warning: they pay in lamp oil and a mark on the chart. */
@@ -436,12 +518,14 @@ export class Game {
       j.lumens++;
       j.gathered++;
       j.places[one.shows].known = true;
+      j.places[one.lamp].known = true;
     } else {
       const k = one && !one.away ? `${who.id} at home` : who.id;
       j.said[k] = (j.said[k] ?? 0) + 1;
+      if (who.id === 'bask' && says.startsWith('Old Marrow')) j.places.marrow.known = true;
     }
     j.save();
-    this.talk.begin(who, pagesOf(says), warns ? `One lumen, and a mark on your chart. Warned ${j.warned} of 6` : '');
+    this.talk.begin(who, pagesOf(says), warns ? `One lumen, and two marks on your chart. Warned ${j.warned} of 6` : '');
   }
   /** Esc: end the conversation, or put away a letter. Returns whether there was one. */
   putAway() {
@@ -610,15 +694,15 @@ export class Game {
         this.target = null;
         return;
       }
-      this.aim(j.nextLamp(this.traveller.pos));
+      this.lead();
       const shore = bearing(this.traveller.pos, w.bells.shore);
       this.hud.hint(
         j.lit === 6
           ? `Every lamp is awake. Go home.${j.bellsMet ? ` The moon bells would take you: they are ${shore}.` : ''}`
           : j.lit === 1
-            ? 'Jump the railing and hold Space to glide down. Press M to choose the next lamp.'
+            ? 'Jump the railing and hold Space to glide down.'
             : j.bellsMet
-              ? `The moon bells have followed the shore: ${shore}. Ring all seven, and the last will carry you to ${this.target.name}.`
+              ? `The moon bells have followed the shore: ${shore}. Ring all seven, and the last will carry you to a dark lamp.`
               : `Seven lights crossed the sky just now, and came down ${shore}, where the sea ends.`,
         9,
       );
@@ -630,6 +714,7 @@ export class Game {
       s = this.skiff;
     if (Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z) < 9 && Math.abs(s.pos.y - t.pos.y) < 6) return;
     this.sound.play('whistle');
+    if (s.adrift) return this.hud.hint('No answer. The skiff is adrift, and will have to be fetched.', 5);
     this.whistled = true;
   }
   /** It runs in from behind and stops within reach at her side, its bow already on the course and never dead into the wind. */
@@ -711,10 +796,15 @@ export class Game {
         4,
       );
     }
-    for (const w of j.drown(this.world.sea.level)) {
-      this.sound.play('lost');
-      this.hud.banner('The tide has taken', w.name, `${w.keep} is the sea's again.`, 4);
-    }
+    const gone = j.drown(this.world.sea.tide);
+    if (!gone.length) return;
+    this.sound.play('lost');
+    this.hud.banner(
+      'The tide has taken',
+      gone.length > 2 ? `${gone.length} wonders` : gone.map((w) => w.name).join(' and '),
+      gone.length > 1 ? "What they were keeping is the sea's again." : `${gone[0].keep} is the sea's again.`,
+      4,
+    );
   }
   /** Turn a bump, a splash or a landing into dust, shake and sound. */
   feel(e, on) {

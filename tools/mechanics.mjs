@@ -1,4 +1,5 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find node tools/drive.mjs tools/mechanics.mjs`.
+import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -30,6 +31,7 @@ export default async ({ page, open, snap }) => {
       g.rig.yaw = Math.atan2(goal.z - g.traveller.pos.z, goal.x - g.traveller.pos.x);
     };
   });
+  await page.evaluate(solveWorks);
   const part = process.env.PART ?? 'crab';
   if (part === 'crab') {
     const r = await page.evaluate(() => {
@@ -971,6 +973,45 @@ export default async ({ page, open, snap }) => {
       ),
     );
     say('small finds are kicked aside', r.small[1] > r.small[0] && r.small[2] > r.small[1] + 3 && !r.small[3], r.small.join(' '));
+  }
+  if (part === 'works') {
+    const r = await page.evaluate((only) => {
+      const g = longEbb.game,
+        t = g.traveller,
+        j = g.journey,
+        out = [];
+      for (const [id, work] of g.world.works) {
+        if (only && id !== only) continue;
+        const l = work.l,
+          o = { id };
+        g.skiff.place(l.place.x + 24, l.place.z + 24, 0);
+        t.riding = false;
+        const top = work.spot(-1.45, l.R + 2);
+        t.place(top.x, top.z);
+        t.pos.y = l.top;
+        run(0.3);
+        j.lumens = 9;
+        o.pour = g.deed()?.text;
+        tap('KeyE');
+        run(2.5);
+        o.waits = !j.places[id].lit && j.places[id].oiled;
+        const s0 = j.time;
+        try {
+          window.solve[id](work, o);
+        } catch (e) {
+          o.error = e.message;
+        }
+        hold();
+        run(1.5, () => !j.places[id].lit);
+        o.took = +(j.time - s0).toFixed(1);
+        o.lit = j.places[id].lit;
+        g.surge.wait = 500;
+        run(9);
+        out.push(o);
+      }
+      return out;
+    }, process.env.ONLY);
+    for (const o of r) say(`${o.id}: oil alone does not wake it, its machine does`, o.waits && o.lit && !o.error, JSON.stringify(o));
   }
   if (part === 'sound') {
     const r = await page.evaluate(async () => {

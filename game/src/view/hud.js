@@ -12,8 +12,8 @@ const KEYS = [
   ['Shift', 'run'],
   ['Space', 'jump; hold in the air to glide; hop the skiff'],
   ['E', 'board, light, take, talk'],
-  ['Right mouse', 'raise the spyglass'],
-  ['M', 'open the chart and plot a course'],
+  ['Right mouse, Q', 'raise the spyglass'],
+  ['M', 'open the chart and choose a mark'],
   ['R', 'whistle for the skiff'],
   ['N', 'mute'],
 ];
@@ -121,7 +121,10 @@ export class Hud {
         ? `<b>${Math.round(v.skiff.speed * 1.94)}</b> knots<br>${v.point}<u><i style="width:${Math.round(clamp(pull / 1.5, 0, 1) * 100)}%"></i></u>`
         : '',
     );
-    this.set('#course', v.route.target ? `${v.route.target.name}<br><span>${(v.route.left() / 1000).toFixed(1)} km by this course</span>` : '');
+    this.set(
+      '#course',
+      v.route.target ? `${v.route.target.name}<br><span>${(v.route.left() / 1000).toFixed(1)} km by this course</span>` : (v.target?.name ?? ''),
+    );
     $('#windvane').style.transform = `rotate(${v.wind.angle}rad)`;
     this.compass(v);
     this.gauge(v);
@@ -159,7 +162,8 @@ export class Hud {
         g.fillStyle = t === 'N' ? '#ffb48f' : '#fff';
         g.fillText(t, x(a), 31);
       }
-    const marks = PLACES.filter((p) => v.journey.places[p.id].known)
+    // out exploring, the compass only knows what burns, what is home, and what she has chosen to make for
+    const marks = PLACES.filter((p) => v.journey.places[p.id].known && (v.led || p === v.target || p === HOME || v.journey.places[p.id].lit))
       .map((p) => ({ p, d: Math.hypot(p.x - v.pos.x, p.z - v.pos.z), a: Math.atan2(p.z - v.pos.z, p.x - v.pos.x) }))
       .filter((m) => m.d > 40 && Math.abs(wrapAngle(m.a - v.yaw)) < span * 0.92)
       .sort((a, b) => b.d - a.d);
@@ -229,7 +233,7 @@ export class Hud {
         g.lineTo(px, 80);
       });
     }
-    const aimed = marks.find((m) => m.p === v.target);
+    const aimed = v.led && marks.find((m) => m.p === v.target);
     if (aimed) {
       g.globalAlpha = 1;
       g.font = '700 27px "Alegreya Sans SC"';
@@ -315,6 +319,13 @@ export class Hud {
     if (!v.journey.done) put('Next', nxt, '#d5fffa');
     const oy = near(near(own, nxt), sea);
     put('You', oy, '#ffd27a');
+    // while a surge is on its way: how high it will stand
+    if (v.crest !== null) {
+      const top = y(v.crest);
+      g.fillStyle = `rgba(255,106,77,${0.55 + 0.35 * Math.sin(v.time * 7)})`;
+      g.fillRect(L - 8, top - 4, R - L + 16, 8);
+      if (Math.abs(top - oy) > 24) put('Surge', top, '#ff9b7d');
+    }
     g.fillStyle = '#ffb51f';
     g.strokeStyle = '#33294a';
     g.lineWidth = 4;
@@ -333,7 +344,7 @@ export class Hud {
         b = document.createElement('button'),
         risk = journey.atRisk().includes(p);
       b.className = target === p ? 'aim' : '';
-      b.innerHTML = `<i class="${s.lit ? 'lit' : s.lost ? 'lost' : p.kind}"></i>${p.name}<span>${s.lit ? 'burning' : s.kept ? 'keepsake taken' : s.lost ? 'under the sea' : risk ? 'drowns next tide' : `${(d / 1000).toFixed(1)} km`}</span>`;
+      b.innerHTML = `<i class="${s.lit ? 'lit' : s.lost ? 'lost' : p.kind}"></i>${p.name}<span>${s.lit ? 'burning' : s.kept ? 'keepsake taken' : s.lost ? 'under the sea' : risk ? 'drowns next tide' : journey.guided ? `${(d / 1000).toFixed(1)} km` : ''}</span>`;
       b.onclick = () => plot(p);
       return b;
     };
@@ -344,7 +355,7 @@ export class Hud {
       '#chartnote',
       journey.done
         ? 'All water now.'
-        : `Click any mark or open ground to plot a course. ${risk.length ? `The next lamp will drown ${risk.map((r) => r.name).join(' and ')}.` : left ? `${left} wonder${left > 1 ? 's' : ''} still uncharted.` : 'Every wonder is on the chart.'}`,
+        : `Click any mark or open ground to make for it. ${risk.length ? `The next lamp will drown ${risk.map((r) => r.name).join(', ')}.` : left ? `${left} wonder${left > 1 ? 's' : ''} still uncharted.` : 'Every wonder is on the chart.'}`,
     );
     this.set(
       '#key',

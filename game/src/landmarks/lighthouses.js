@@ -195,6 +195,7 @@ class Lamp {
     this.lit = false;
     this.head = new THREE.Group();
     this.head.position.y = y;
+    this.phase = y * 1.7; // no two wink together
     const f = new Forge(3);
     f.shade = 0.12;
     f.ball('#ffd98a', 0, 0, 0, 0.95, 1.5, 0.95, 1);
@@ -216,6 +217,8 @@ class Lamp {
       m.frustumCulled = false;
       this.head.add(m);
     }
+    this.glint = { value: 0 };
+    this.ember = 0; // how near a dark lamp is to waking
     // a flare that holds its size with distance, so a woken lamp can be steered by from across the map
     this.flare = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -223,7 +226,7 @@ class Lamp {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: this.material.uniforms,
+        uniforms: { ...air, uOn: this.glint },
         vertexShader:
           'varying vec2 vP; varying float vNear; void main(){ vP=position.xy; vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.); vNear=smoothstep(8.,70.,-c.z); c.xyz*=1.-min(6./max(-c.z,1.),.6); c.xy+=position.xy*(3.5-c.z*.03); gl_Position=projectionMatrix*c; }',
         fragmentShader:
@@ -241,9 +244,14 @@ class Lamp {
     this.core.material = this.warm;
   }
   update(dt, t) {
-    if (!this.lit) return;
+    if (!this.lit) {
+      // the glass of a dark lamp still catches the sun now and then, and that can be seen for miles
+      const wink = Math.max(0, Math.sin(t * 0.8 + this.phase)) ** 24;
+      this.glint.value = Math.max(wink * 0.5, this.ember * (0.7 + 0.3 * Math.sin(t * 9)));
+      return;
+    }
     this.on = Math.min(1, this.on + dt * 0.3);
-    this.material.uniforms.uOn.value = this.on;
+    this.material.uniforms.uOn.value = this.glint.value = this.on;
     this.head.rotation.y = t * 0.32;
     this.core.scale.setScalar(1 + Math.sin(t * 3) * 0.04);
   }

@@ -88,6 +88,15 @@ export class Lumens {
       .sort((a, b) => Math.hypot(a.x - pos.x, a.z - pos.z) - Math.hypot(b.x - pos.x, b.z - pos.z))
       .slice(0, most);
   }
+  /** Up to `count` gathered lumens go back to where they lay, the nearest ones first. Returns how many. */
+  spill(count, pos) {
+    const back = this.list
+      .filter((l) => l.taken && l.home)
+      .sort((a, b) => Math.hypot(a.home[0] - pos.x, a.home[1] - pos.z) - Math.hypot(b.home[0] - pos.x, b.home[1] - pos.z))
+      .slice(0, count);
+    for (const l of back) Object.assign(l, { taken: false, pull: 0, x: l.home[0], z: l.home[1], now: undefined });
+    return back.length;
+  }
   /** Returns how many were gathered this frame. */
   update(dt, time, hand, reach, sea) {
     let got = 0;
@@ -109,6 +118,7 @@ export class Lumens {
       if (d < reach) l.pull = Math.min(1, l.pull + dt * 4);
       else l.pull = Math.max(0, l.pull - dt);
       if (l.pull > 0 && d < reach * 3) {
+        l.home ??= [l.x, l.z];
         const k = Math.min(1, dt * (4 + l.pull * 22));
         l.x += dx * k;
         l.z += dz * k;

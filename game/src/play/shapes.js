@@ -69,10 +69,18 @@ class Shape {
 
 /** Something large that never moves: its solid triangles stop bodies. */
 export function addShape(group) {
-  group.updateMatrixWorld(true);
+  group.updateWorldMatrix(true, true);
   const mesh = group.children.find((m) => m.isMesh && m.geometry.attributes.position);
   const shape = new Shape(mesh.geometry);
-  big.push({ shape, m: mesh.matrixWorld, inv: mesh.matrixWorld.clone().invert(), s: 1, x: group.position.x, z: group.position.z, r: shape.reach });
+  big.push({
+    shape,
+    m: mesh.matrixWorld,
+    inv: mesh.matrixWorld.clone().invert(),
+    s: 1,
+    x: mesh.matrixWorld.elements[12],
+    z: mesh.matrixWorld.elements[14],
+    r: shape.reach,
+  });
 }
 /** Many copies of something small. `stand` is false where the top is no place for a foot. */
 export function addCopies(geometry, matrices, stand = true) {

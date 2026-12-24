@@ -76,6 +76,8 @@ html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--i
 #menu button { font: 700 1.9rem var(--sc); padding: .45rem 1.7rem .55rem; margin-right: 1rem; border: 0; background: var(--red); color: #fff; cursor: pointer; }
 #menu button + button { background: var(--paper); color: var(--ink); }
 #menu button:hover, #menu button:focus-visible { outline: .2rem solid #ffd27a; outline-offset: .2rem; }
+#guided { display: block; margin-top: 1.2rem; font: 500 1.25rem var(--sans); cursor: pointer; } #guided input { width: 1.2rem; height: 1.2rem; margin-right: .6rem; accent-color: var(--red); vertical-align: -.15rem; }
+#guide { margin-top: 1.2rem; padding: .35rem 1.2rem; border: 0; background: var(--paper); color: var(--ink); font: 700 1.3rem var(--sc); cursor: pointer; }
 #controls, #pause dl { display: grid; grid-template-columns: max-content max-content; gap: .4rem 1.4rem; margin-top: 2.3rem; font: 500 1.16rem var(--sans); }
 #controls dt, #pause dt { font: 700 1.1rem var(--sc); } #controls dd, #pause dd { margin: 0; }
 #pause { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: rgba(40,26,62,.62); color: #fff; cursor: pointer; }

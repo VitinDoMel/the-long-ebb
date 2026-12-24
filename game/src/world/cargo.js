@@ -56,6 +56,14 @@ const LEFT = {
     ['barrel', -5.8, 7.6, 1, 0],
     ['barrel', 6.5, -28.5, 1, 0],
   ],
+  // the Far Keeper's weights, and whatever else is heavy enough
+  far: [
+    ['crate', -17, 7, 1.15, 0.4],
+    ['crate', -14, 17, 1.15, 1.1],
+    ['barrel', -3, 18, 1.15, 0],
+    ['crate', -20, 13, 1, 0.2],
+    ['barrel', -8, 21, 1.1, 0],
+  ],
   grandmother: [
     ['crate', 4, 9, 1.2, 0.8],
     ['barrel', 6, 6.4, 1.2, 0],

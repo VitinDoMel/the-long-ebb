@@ -15,7 +15,9 @@ const SWELL = [
 
 export class Sea {
   constructor(scene) {
-    this.level = TIDES[0];
+    // `tide` is where the lamps have called the sea to; `swell` is a surge on top of it; `level` is where the water stands
+    this.level = this.tide = TIDES[0];
+    this.swell = 0;
     this.target = TIDES[0];
     this.rising = false;
     const depth = new Float32Array(512 * 512);
@@ -103,18 +105,19 @@ void main() {
     return y;
   }
   setStep(step, instant = false) {
-    this.from = this.level;
+    this.from = this.tide;
     this.target = TIDES[clamp(step, 0, TIDES.length - 1)];
     this.clock = 0;
-    this.rising = !instant && this.target > this.level;
-    if (instant) this.level = this.target;
+    this.rising = !instant && this.target > this.tide;
+    if (instant) this.level = this.tide = this.target;
   }
   update(dt, eye) {
     if (this.rising) {
       this.clock += dt / 26;
-      this.level = this.from + (this.target - this.from) * smoothstep(0, 1, this.clock);
+      this.tide = this.from + (this.target - this.from) * smoothstep(0, 1, this.clock);
       if (this.clock >= 1) this.rising = false;
     }
+    this.level = this.tide + this.swell;
     air.uSea.value = this.level;
     this.mesh.position.set(eye.x, 0, eye.z);
   }
