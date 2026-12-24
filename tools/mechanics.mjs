@@ -836,6 +836,19 @@ export default async ({ page, open, snap }) => {
       };
       talk(bask, 'bask');
       talk(g.world.folk.list[2].root, 'bray');
+      // in a browser Esc also lets the mouse go: that must not pause a game that was only being talked in
+      t.place(bask.position.x + 9, bask.position.z - 3);
+      walkTo(bask.position, 2.6);
+      g.journey.said.bask = 1;
+      tap('KeyE');
+      const lost = () => document.dispatchEvent(new Event('pointerlockchange')),
+        paused = () => !document.querySelector('#pause').hidden;
+      out.lock = [!box.hidden];
+      lost();
+      out.lock.push(box.hidden, !paused());
+      lost();
+      out.lock.push(paused());
+      document.querySelector('#pause').click();
       // a keepsake's letter is put away with Esc too
       const k = g.world.keepsakes.list[2];
       g.openBox(k.place);
@@ -860,6 +873,7 @@ export default async ({ page, open, snap }) => {
       say('so does walking away', (!o.third || o.left) && o.third !== o.later, String(o.third));
       say('and it runs out in the end', o.last === null, String(o.last));
     }
+    say('losing the mouse ends the talk first, and only then pauses', r.lock.every(Boolean), String(r.lock));
     say('Esc puts a letter away', r.letter && r.put);
     await snap('mech-talk');
   }
