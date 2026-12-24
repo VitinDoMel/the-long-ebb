@@ -166,7 +166,7 @@ export class Chart {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.compose(), 0, 0, W, W);
     g.setTransform(s, 0, 0, s, 0, 0);
-    this.course(g, view, 5);
+    this.course(g, view, 10);
     for (const p of PLACES) {
       const st = view.places[p.id];
       if (st.known) this.mark(g, p, st, view.target === p, 1.3);

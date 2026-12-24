@@ -135,17 +135,15 @@ const SCENES = {
       },
     };
   },
-  /** The chart, mid-voyage: what is inked, what is lit, where the next tide will reach. */
+  /** The chart with five lamps lit and half the floor drowned: the course to the sixth runs from one end of the world to the other. */
   chart(game, stage) {
     setHour(10);
-    veteran(game, ['penny', 'marrow', 'tooth'], ['marigold', 'grandmother', 'anchors']);
+    veteran(game, ['penny', 'marrow', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'anchors']);
     crabAt(game, 1050);
     game.journey.crabMet = true;
-    know(game, ['stilt']);
-    game.skiff.place(-250, 250, -2);
-    game.traveller.place(-246, 246, -2);
-    know(game, ['far']);
-    mark(game, 'candle');
+    game.skiff.place(-60, 790, -2);
+    game.traveller.place(-56, 786, -2);
+    mark(game, 'far');
     return {
       steps: 4,
       done() {
