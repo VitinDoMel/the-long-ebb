@@ -337,7 +337,7 @@ export class Hud {
     g.stroke();
     g.fill();
   }
-  marks({ journey, led, traveller: { pos }, target }, plot) {
+  marks({ journey, traveller: { pos }, target }, plot) {
     const row = (p) => {
       const s = journey.places[p.id],
         d = Math.hypot(p.x - pos.x, p.z - pos.z),
@@ -359,7 +359,7 @@ export class Hud {
     );
     this.set(
       '#key',
-      `<li style="--c:#fff3d6;">Salt road</li>${led ? '<li style="--c:repeating-linear-gradient(90deg,#d23f2c 0 .4rem,transparent .4rem .65rem)">Your course</li>' : ''}<li style="--c:#4fb3b0">Sea now</li><li style="--c:repeating-linear-gradient(135deg,#1f86a4 0 .13rem,#eac2a0 .13rem .4rem)">Next tide</li>`,
+      `<li style="--c:#fff3d6;">Salt road</li>${target ? '<li style="--c:repeating-linear-gradient(90deg,#d23f2c 0 .4rem,transparent .4rem .65rem)">Your course</li>' : ''}<li style="--c:#4fb3b0">Sea now</li><li style="--c:repeating-linear-gradient(135deg,#1f86a4 0 .13rem,#eac2a0 .13rem .4rem)">Next tide</li>`,
     );
   }
   /** The last page: who came home, what came with them, and how far it was. */

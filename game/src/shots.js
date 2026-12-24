@@ -6,7 +6,7 @@ import { roadLines } from './world/terrain.js';
 const lightUp = (game, ids) => {
   for (const l of game.world.lighthouses.list)
     if (ids.includes(l.place.id)) {
-      game.journey.places[l.place.id].lit = true;
+      Object.assign(game.journey.places[l.place.id], { known: true, lit: true });
       l.lamp.light(true);
     }
   const step = game.journey.step;
@@ -15,6 +15,11 @@ const lightUp = (game, ids) => {
 };
 const know = (game, ids) => {
   for (const id of ids) Object.assign(game.journey.places[id], { known: true, found: true });
+};
+/** A lamp she has found and chosen on the chart. */
+const mark = (game, id) => {
+  know(game, [id]);
+  game.aim(placeById(id));
 };
 const told = (game, ids) => {
   for (const id of ids) game.journey.folk[id] = 'warned';
@@ -55,7 +60,7 @@ const underSail = (game, { x, z, heading, yaw, pitch = 0.14, zoom = 1, wind, aim
     g.world.wind.base = wind;
     g.world.wind.time = 40;
   }
-  g.aim(placeById(aim));
+  mark(g, aim);
   g.input.held.add('KeyW');
   return {
     steps: 110,
@@ -65,7 +70,7 @@ const underSail = (game, { x, z, heading, yaw, pitch = 0.14, zoom = 1, wind, aim
       r.pitch = pitch;
     },
     done() {
-      g.aim(placeById(aim));
+      mark(g, aim);
     },
   };
 };
@@ -77,7 +82,7 @@ const onFoot = (game, { x, y, z, heading, yaw, pitch, zoom = 1, aim, run = false
   if (y !== undefined) t.pos.y = y;
   r.focus.copy(t.pos);
   r.zoom = zoom;
-  g.aim(placeById(aim));
+  mark(g, aim);
   if (run) g.input.held.add('KeyW');
   return {
     steps,
@@ -86,7 +91,7 @@ const onFoot = (game, { x, y, z, heading, yaw, pitch, zoom = 1, aim, run = false
       r.pitch = pitch;
     },
     done() {
-      g.aim(placeById(aim));
+      mark(g, aim);
     },
   };
 };
@@ -113,7 +118,7 @@ const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps
 };
 
 const SCENES = {
-  /** Four lamps lit, running down to the new shore with Old Tenement ahead and the course climbing to Old Marrow. */
+  /** Four lamps lit, running down to the new shore with Old Tenement ahead and Old Marrow dark on its hill. */
   cover(game) {
     setHour(18.8);
     veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']);
@@ -139,7 +144,8 @@ const SCENES = {
     know(game, ['stilt']);
     game.skiff.place(-250, 250, -2);
     game.traveller.place(-246, 246, -2);
-    game.aim(placeById('candle'));
+    know(game, ['far']);
+    mark(game, 'candle');
     return {
       steps: 4,
       done() {
@@ -153,7 +159,7 @@ const SCENES = {
     told(game, ['pell']);
     veteran(game, ['penny'], ['marigold']);
     game.journey.lumens = 3;
-    return onFoot(game, { x: -89.1, z: -751, heading: -0.6, yaw: -1.6, pitch: -0.045, zoom: 1.3, aim: 'candle', steps: 90 });
+    return onFoot(game, { x: -89.1, z: -751, heading: -0.6, yaw: -1.6, pitch: -0.045, zoom: 1.3, aim: 'stilt', steps: 90 });
   },
   /** Five lamps lit, just after sundown: cloak open over the moon bells' stair, three of the seven already rung. */
   glide(game) {

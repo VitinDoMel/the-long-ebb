@@ -90,7 +90,11 @@ export default async ({ page, open, snap }) => {
   };
   const on = await guided(),
     off = await guided();
-  say('the pause page turns the guiding lights on and off', String(on) === 'true,true,true' && String(off) === 'false,false,true', JSON.stringify([on, off]));
+  say(
+    'the pause page turns the guiding lights on and off',
+    String(on) === 'true,true,true' && String(off) === 'false,false,true',
+    JSON.stringify([on, off]),
+  );
   await page.keyboard.press('n');
   say('N mutes', await read(() => document.querySelector('#pause').hidden));
 };

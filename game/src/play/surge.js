@@ -2,7 +2,7 @@
 // High ground is safe, and so is a boat with someone in it. Anything else is swept: oil from the purse, a skiff from its mooring.
 import { clamp, smoothstep } from '../kit/random.js';
 
-const HEIGHT = [0, 14, 14, 14, 14, 13, 7], // metres above the tide, by lamps lit
+const HEIGHT = [0, 20, 20, 14, 10, 9, 7], // metres above the tide, by lamps lit
   FIRST = 75,
   CALM = 165,
   WARN = 17,

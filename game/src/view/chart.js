@@ -222,12 +222,13 @@ export class Chart {
     g.restore();
   }
   course(g, view, w) {
-    const r = view.route;
-    if (!r.target) return;
+    const r = view.route,
+      to = r.target ?? view.target; // with no lights to follow, only the bearing
+    if (!to) return;
     g.beginPath();
     g.moveTo(toMap(view.foot.x), toMap(view.foot.z));
-    for (let i = r.passed + 2; i < r.points.length; i += 2) g.lineTo(toMap(r.points[i].x), toMap(r.points[i].z));
-    g.lineTo(toMap(r.target.x), toMap(r.target.z));
+    if (r.target) for (let i = r.passed + 2; i < r.points.length; i += 2) g.lineTo(toMap(r.points[i].x), toMap(r.points[i].z));
+    g.lineTo(toMap(to.x), toMap(to.z));
     g.lineCap = 'round';
     g.lineJoin = 'round';
     g.setLineDash([]);

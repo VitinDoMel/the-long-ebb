@@ -70,13 +70,14 @@ html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--i
 #marks button i.lit { background: #ffb51f; box-shadow: 0 0 .4rem #ffb51f; } #marks button i.wonder { background: #8a5aa5; border-radius: 0; transform: rotate(45deg) scale(.85); } #marks button i.lost { background: #4a9ab0; }
 #key { list-style: none; padding: .7rem 0 0; margin-top: .4rem; border-top: .14rem solid var(--ink); display: grid; grid-template-columns: 1fr 1fr; gap: .22rem .8rem; font-size: 1.02rem; font-weight: 500; }
 #key li::before { content: ''; display: inline-block; width: 1.5rem; height: .75rem; margin-right: .5rem; vertical-align: middle; background: var(--c); }
-#title { position: fixed; inset: 0; padding: 9vh 0 0 7vw; color: #fff; background: linear-gradient(90deg, rgba(40,26,62,.62), rgba(40,26,62,.18) 48%, transparent 66%); }
+#title { position: fixed; inset: 0; padding: 5vh 0 0 7vw; color: #fff; background: linear-gradient(90deg, rgba(40,26,62,.62), rgba(40,26,62,.18) 48%, transparent 66%); }
 #title h1, #loading h1 { font: 700 8.2rem/.84 var(--sc); max-width: 7ch; text-shadow: 0 .3rem 2rem rgba(40,26,62,.6); }
 #title > p { font: italic 500 1.9rem var(--serif); margin: 1.2rem 0 1.8rem; }
 #menu button { font: 700 1.9rem var(--sc); padding: .45rem 1.7rem .55rem; margin-right: 1rem; border: 0; background: var(--red); color: #fff; cursor: pointer; }
 #menu button + button { background: var(--paper); color: var(--ink); }
 #menu button:hover, #menu button:focus-visible { outline: .2rem solid #ffd27a; outline-offset: .2rem; }
-#guided { display: block; margin-top: 1.2rem; font: 500 1.25rem var(--sans); cursor: pointer; } #guided input { width: 1.2rem; height: 1.2rem; margin-right: .6rem; accent-color: var(--red); vertical-align: -.15rem; }
+#title #controls { grid-template-columns: repeat(2, max-content max-content); margin-top: 1.7rem; }
+#guided { font: 500 1.25rem var(--sans); cursor: pointer; } #guided input { width: 1.2rem; height: 1.2rem; margin-right: .6rem; accent-color: var(--red); vertical-align: -.15rem; }
 #guide { margin-top: 1.2rem; padding: .35rem 1.2rem; border: 0; background: var(--paper); color: var(--ink); font: 700 1.3rem var(--sc); cursor: pointer; }
 #controls, #pause dl { display: grid; grid-template-columns: max-content max-content; gap: .4rem 1.4rem; margin-top: 2.3rem; font: 500 1.16rem var(--sans); }
 #controls dt, #pause dt { font: 700 1.1rem var(--sc); } #controls dd, #pause dd { margin: 0; }

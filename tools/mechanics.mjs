@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -976,15 +976,18 @@ export default async ({ page, open, snap }) => {
       }
       // a hull
       for (const b of crates.filter((_, i) => i % 40 === 5).slice(0, 14)) {
-        const from = b.pos.clone(),
-          a = b.pos.z * 3;
-        t.riding = true;
-        s.place(b.pos.x - Math.cos(a) * 14, b.pos.z - Math.sin(a) * 14, a);
-        s.vel.set(Math.cos(a) * 16, 0, Math.sin(a) * 16);
-        run(1.4, () => {
-          if (Number.isNaN(s.pos.x + s.pos.y + s.vel.y + b.pos.x))
-            throw Error('NaN ' + JSON.stringify([b.wide, from, a, s.pos, s.vel, b.pos, b.vel]));
-        });
+        const from = b.pos.clone();
+        // a rock may stand on the way to it: then from another side
+        for (let k = 0; k < 4 && b.pos.distanceTo(from) < 1; k++) {
+          const a = b.pos.z * 3 + k * 1.57;
+          t.riding = true;
+          s.place(b.pos.x - Math.cos(a) * 14, b.pos.z - Math.sin(a) * 14, a);
+          s.vel.set(Math.cos(a) * 16, 0, Math.sin(a) * 16);
+          run(1.4, () => {
+            if (Number.isNaN(s.pos.x + s.pos.y + s.vel.y + b.pos.x))
+              throw Error('NaN ' + JSON.stringify([b.wide, from, a, s.pos, s.vel, b.pos, b.vel]));
+          });
+        }
         t.riding = false;
         s.place(900, 900, 0);
         t.place(b.pos.x + 12, b.pos.z + 12);
@@ -1021,7 +1024,7 @@ export default async ({ page, open, snap }) => {
     say('nothing she walks into lets her through', !walk.length, `${r.walk.length - walk.length}/${r.walk.length} ${walk.slice(0, 5).join(' ')}`);
     say('and light things move', r.walk.filter((o) => o.went > 0.3).length > r.walk.length * 0.8, r.walk.map((o) => o.went).join(' '));
     const sail = bad(r.sail, (o) => o.went > 1 && o.sunk < 0.4);
-    say('a hull sends them rolling', sail.length <= 2, `${r.sail.map((o) => o.went).join(' ')} ${sail.slice(0, 4).join(' ')}`);
+    say('a hull sends them rolling', !sail.length, `${r.sail.map((o) => o.went).join(' ')} ${sail.slice(0, 4).join(' ')}`);
     say(
       'they come to rest',
       r.walk.concat(r.sail).filter((o) => !o.rest && o.v > 0.5).length <= 12,
@@ -1141,6 +1144,51 @@ export default async ({ page, open, snap }) => {
       JSON.stringify(r.told),
     );
     say('a guided journey still has its lights', r.guided[0] && r.guided[1] === 'light');
+  }
+  if (part === 'choice') {
+    const r = await page.evaluate(() => {
+      const g = longEbb.game,
+        t = g.traveller,
+        j = g.journey,
+        out = {},
+        at = (id) => {
+          const k = g.world.keepsakes.list.find((q) => q.place.id === id);
+          g.skiff.place(600, 800, 0);
+          t.riding = false;
+          t.place(k.pos.x + 1.2, k.pos.z + 1.2);
+          t.pos.y = k.pos.y;
+          run(0.2);
+          return g.deed()?.text;
+        };
+      out.first = at('minnow');
+      tap('KeyE');
+      run(0.3);
+      out.took = j.places.minnow.kept;
+      tap('Escape');
+      out.second = at('undertown');
+      tap('KeyE');
+      run(0.3);
+      out.refused = !j.places.undertown.kept;
+      out.shallow = at('grandmother');
+      j.light(g.world.lighthouses.list[0].place);
+      g.world.sea.setStep(1, true);
+      run(0.3);
+      out.nextTide = at('undertown');
+      out.risk = j.atRisk().map((w) => w.id);
+      j.light(g.world.lighthouses.list[1].place);
+      g.world.sea.setStep(2, true);
+      run(0.3);
+      out.lost = ['minnow', 'undertown', 'pearls'].filter((id) => j.places[id].lost);
+      return out;
+    });
+    say(
+      'one thing from the deep to a tide',
+      r.took && r.refused && /only thing from the deep/.test(r.first) && /she has it/.test(r.second),
+      JSON.stringify(r),
+    );
+    say('what lies shallower is not rationed', r.shallow === 'Open the box');
+    say('the next tide lets her choose again', /only thing/.test(r.nextTide));
+    say('and what was left behind is gone with the second lamp', r.risk.includes('undertown') && r.lost.join() === 'undertown');
   }
   if (part === 'surge') {
     const r = await page.evaluate(() => {

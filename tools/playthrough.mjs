@@ -16,7 +16,17 @@ export default async ({ page, open, snap }) => {
       wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const note = (m) => window.log.push(`${(g.journey.time / 60).toFixed(1)} min  ${m}`);
     const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-    const step = () => advance(DT);
+    const step = () => {
+      const { pos, riding } = g.traveller,
+        was = pos.clone();
+      advance(DT);
+      // nobody on foot covers two metres in a fortieth of a second
+      const far = pos.distanceTo(was);
+      if (!riding && !g.traveller.riding && far > 2 && !(window.leap > 3)) {
+        window.leap = (window.leap ?? 0) + 1;
+        note(`LEAP of ${far.toFixed(1)} m from ${spot(was)} to ${spot(pos)}`);
+      }
+    };
     const spot = (p) => [p.x, p.y, p.z].map((v) => v.toFixed(1)).join(' ');
     window.sailTo = (goal, stop = 24, limit = 200) => {
       const s = g.skiff;
@@ -150,12 +160,24 @@ export default async ({ page, open, snap }) => {
       }
       return g.traveller.riding;
     };
+    /** Off the skiff, which first has to be slow enough to be left. */
+    window.ashore = () => {
+      for (let k = 0; k < 12 && g.traveller.riding; k++) {
+        if (g.deed()?.text === 'Step off') use();
+        else {
+          key('KeyS', true);
+          wait(0.5);
+          clear();
+        }
+      }
+      if (g.traveller.riding) note(`could not step off at ${spot(g.skiff.pos)}`);
+    };
     window.box = (id) => {
       const k = g.world.keepsakes.list.find((q) => q.place.id === id);
       if (!board()) return note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}`);
       if (k.place.up) sailTo({ x: window.gang[0][0], z: window.gang[0][1], name: 'gangway', id: 'mark', kind: 'mark' }, 7);
       else sailTo(k.place, 34);
-      use();
+      ashore();
       if (k.place.up) {
         const p = k.place;
         for (const q of window.gang) if (!walk(q[0], q[1], 0.8, 14)) note(`gangway snag, y ${g.traveller.pos.y.toFixed(1)}`);
@@ -191,27 +213,27 @@ export default async ({ page, open, snap }) => {
       if (!board()) note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}`);
       const r = sailTo(p, 22);
       note(`reached ${p.name} by skiff: ${r.arrived} in ${r.t.toFixed(0)} s`);
-      use();
+      ashore();
       const t = g.traveller,
         mid = l.R + 1.2,
         start = l.stairAngle + 0.05,
         at = (a, rad) => [p.x + Math.cos(a) * rad, p.z + Math.sin(a) * rad];
       const climb = () => {
-      // walk round the outside to the foot of the stair, then follow it up
-      let a = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
-      const out = l.R + 5;
-      for (let k = 0; k < 40 && Math.abs(wrap(start - a)) > 0.2; k++) {
-        a += Math.sign(wrap(start - a)) * 0.18;
-        walk(...at(a, out), 0.9, 6);
-      }
-      walk(...at(start - 0.12, out), 0.6, 6);
-      walk(...at(start, mid), 0.5, 6, false);
-      let steps = 0,
-        ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
-      while (t.pos.y < l.top - 0.25 && steps++ < 260) {
-        ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x) + 0.3;
-        walk(...at(ang, mid), 0.55, 1.2);
-      }
+        // walk round the outside to the foot of the stair, then follow it up
+        let a = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
+        const out = l.R + 5;
+        for (let k = 0; k < 40 && Math.abs(wrap(start - a)) > 0.2; k++) {
+          a += Math.sign(wrap(start - a)) * 0.18;
+          walk(...at(a, out), 0.9, 6);
+        }
+        walk(...at(start - 0.12, out), 0.6, 6);
+        walk(...at(start, mid), 0.5, 6, false);
+        let steps = 0,
+          ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x);
+        while (t.pos.y < l.top - 0.25 && steps++ < 260) {
+          ang = Math.atan2(t.pos.z - p.z, t.pos.x - p.x) + 0.3;
+          walk(...at(ang, mid), 0.55, 1.2);
+        }
       };
       const t0 = g.journey.time;
       climb();
@@ -247,6 +269,33 @@ export default async ({ page, open, snap }) => {
     console.log(l.join('\n'));
     if (process.env.SNAP) await snap(`play-${label}`);
   };
+  if (process.env.AGAIN) {
+    // the same lamp over and over, the skiff brought in from another side each time: AGAIN=tooth ROUNDS=8 FIRST=0
+    const { AGAIN: id, ROUNDS = 8, FIRST = 0 } = process.env;
+    for (let k = Number(FIRST); k < Number(FIRST) + Number(ROUNDS); k++) {
+      await page.evaluate(
+        ([id, k]) => {
+          const g = longEbb.game,
+            j = g.journey,
+            l = g.world.lighthouses.list.find((q) => q.place.id === id),
+            a = k * 2.4,
+            at = [l.place.x + Math.cos(a) * 60, l.place.z + Math.sin(a) * 60];
+          for (const o of g.world.lighthouses.list) if (o !== l && o.place.id !== 'home') j.places[o.place.id].lit = true;
+          Object.assign(j.places[id], { lit: false, oiled: false });
+          j.lumens = 9;
+          g.world.sea.setStep(5, true);
+          g.traveller.riding = false;
+          g.skiff.place(...at, a + 3.14);
+          g.traveller.place(at[0] + 3, at[1]);
+          window.leap = 0;
+          lamp(id);
+        },
+        [id, k],
+      );
+      await done('again');
+    }
+    return;
+  }
   if (process.env.LEGS) {
     await page.evaluate(async () => {
       window.GH = (await import('/src/world/terrain.js')).groundHeight;
@@ -302,7 +351,10 @@ export default async ({ page, open, snap }) => {
       window.gang = [o(33.5, 20), o(8, 20), o(7.8, -21.5)];
     });
     for (const id of process.env.BOXES.split(',')) {
-      await page.evaluate((id) => box(id), id);
+      await page.evaluate((id) => {
+        longEbb.game.journey.hold = null; // each as if on a tide of its own
+        box(id);
+      }, id);
       await done(`box-${id}`);
     }
     return;
@@ -326,7 +378,7 @@ export default async ({ page, open, snap }) => {
       const h = { x: 20, z: 862 };
       const r = sailTo({ ...h, name: 'ramp', id: 'mark', kind: 'mark' }, 12);
       window.log.push(`home: ${r.arrived} in ${r.t.toFixed(0)} s`);
-      use();
+      ashore();
       walk(20, 873, 1);
       walk(20, 894, 1.5);
       window.log.push(`at the Mother Lamp: ${g.deed()?.text}`);

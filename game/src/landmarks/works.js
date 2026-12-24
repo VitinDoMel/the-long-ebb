@@ -337,7 +337,7 @@ class Mirrors extends Work {
   }
 }
 
-/** Candlewick: its three wicks hang out in the air on a string. Fly the flame through all of them without coming down. */
+/** Candlewick: its three wicks hang out in the air on a string. She has to fly the flame to them; one she misses is another climb. */
 class Wicks extends Work {
   constructor(l) {
     super(l);
@@ -345,9 +345,9 @@ class Wicks extends Work {
     this.caught = 0;
     // it falls as a glide falls: a run off the gallery with nothing wasted passes through all three
     const path = [
-      [0, 27, -2.6],
-      [0.13, 48, -5.8],
-      [0.3, 70, -9.2],
+      [0, 25, -2.8],
+      [0.1, 43, -6.6],
+      [0.22, 62, -11],
     ];
     this.lanterns = path.map(([turn, r, up], i) => {
       const at = this.local(turn, r, up),
@@ -362,11 +362,11 @@ class Wicks extends Work {
               0.05,
               4,
             );
-          f.ball('#cfd8e6', 0, 0, 0, 1.15, 1.3, 1.15, 1).ring(BRASS, 0, 0, 0, 3.1, 0.1, 0, Math.PI / 2 - (this.back + turn), 0, TAU, 28);
+          f.ball('#cfd8e6', 0, 0, 0, 1.15, 1.3, 1.15, 1).ring(BRASS, 0, 0, 0, 4.2, 0.12, 0, Math.PI / 2 - (this.back + turn), 0, TAU, 28);
         }),
         flame = this.part(543 + i, at, (f) =>
           f.on('glow', () =>
-            f.ball('#ffb347', 0, 0, 0, 1.3, 1.5, 1.3, 1).ring('#ffd98a', 0, 0, 0, 3.12, 0.13, 0, Math.PI / 2 - (this.back + turn), 0, TAU, 28),
+            f.ball('#ffb347', 0, 0, 0, 1.3, 1.5, 1.3, 1).ring('#ffd98a', 0, 0, 0, 4.22, 0.15, 0, Math.PI / 2 - (this.back + turn), 0, TAU, 28),
           ),
         );
       flame.visible = false;
@@ -392,17 +392,12 @@ class Wicks extends Work {
   }
   update(dt, { pos, traveller, sound, trails }) {
     for (const w of this.lanterns)
-      if (!w.lit && Math.hypot(pos.x - w.at.x, pos.y + 1 - w.at.y, pos.z - w.at.z) < 4.6 && !traveller.riding) {
+      if (!w.lit && Math.hypot(pos.x - w.at.x, (pos.y + 1 - w.at.y) * 0.65, pos.z - w.at.z) < 5.4 && !traveller.riding) {
         w.lit = w.flame.visible = true;
         this.caught++;
         sound.play('sight');
         trails.burst(w.at.x, w.at.y, w.at.z, 12, 4, 0.7, 1);
       }
-    if (this.caught && this.caught < 3 && (traveller.grounded || traveller.swimming || traveller.riding)) {
-      for (const w of this.lanterns) w.lit = w.flame.visible = false;
-      this.caught = 0;
-      sound.play('land');
-    }
     this.done = this.caught / 3;
     return this.caught === 3;
   }
