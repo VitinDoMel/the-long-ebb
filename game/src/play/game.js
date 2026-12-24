@@ -435,19 +435,21 @@ export class Game {
     );
     j.save();
   }
-  /** Moves the course's lights along. Once a lamp burns they answer a skiff that runs over them: each one sings, together they fill the sail, and a long run shakes oil loose. */
+  /** Moves the course's lights along. Once a lamp burns they answer a skiff that runs over them: each one sings and winds up the mast, together they fill the sail, and a full garland turns into a lumen. */
   followLights(dt, pos) {
     const { route, skiff: s, journey: j } = this,
       { trails, sea } = this.world,
       was = route.run;
     if (!this.carried) route.update(pos, sea);
     const run = j.lit && this.traveller.riding && !this.carried ? route.run : 0;
-    s.song += (Math.min(1, run / SONG.run) - s.song) * Math.min(1, dt * 1.5);
+    const near = run / SONG.run;
+    route.garland(s.pos, this.time, dt, !run ? 0 : j.shaken < SONG.gives && !j.done ? near % 1 : 1);
+    s.song += (Math.min(1, near) - s.song) * Math.min(1, dt * 1.5);
     if (run <= was) return;
     const p = route.points[route.passed];
     this.sound.light(run);
     trails.burst(p.x, Math.max(groundHeight(p.x, p.z), sea.level) + 1.5, p.z, 3, 3, 0.35, 1);
-    if (Math.floor(run / SONG.run) === Math.floor(was / SONG.run) || j.shaken >= SONG.gives || j.done) return;
+    if (Math.floor(near) === Math.floor(was / SONG.run) || j.shaken >= SONG.gives || j.done) return;
     j.shaken++;
     j.lumens++;
     j.gathered++;
@@ -455,10 +457,10 @@ export class Game {
     trails.burst(s.pos.x, s.pos.y + 2, s.pos.z, 16, 6, 0.6, 1);
     this.hud.hint(
       j.lumens === j.cost
-        ? 'The lights have shaken a lumen loose, and that is enough to wake a lamp.'
+        ? 'A full garland, and one more lumen: enough to wake a lamp.'
         : j.shaken < SONG.gives
-          ? 'The lights have shaken a lumen loose. Keep running: they hold one more.'
-          : 'The lights have given their last lumen until another lamp burns.',
+          ? 'A full garland turns into a lumen. Keep running: there is one more.'
+          : 'The lights have given all their oil until another lamp burns.',
       5,
     );
   }
@@ -566,7 +568,7 @@ export class Game {
         return;
       }
       this.aim(j.nextLamp(this.traveller.pos));
-      const shore = bearing(this.traveller.pos, w.bells.foot);
+      const shore = bearing(this.traveller.pos, w.bells.shore);
       this.hud.hint(
         j.lit === 6
           ? `Every lamp is awake. Go home.${j.bellsMet ? ` The moon bells would take you: they are ${shore}.` : ''}`
@@ -598,7 +600,7 @@ export class Game {
         y = Math.max(groundHeight(x, z), this.world.sea.level);
       if (k < 50 && Math.cos(a - this.rig.yaw) < 0.1) continue; // not between her and the eye, if there is any other room
       groundNormal(x, z, n);
-      if (n.y > 0.86 && y < t.pos.y + 6 && !pushOut({ x, z }, 2.2, y, y + 3, out)) {
+      if ((n.y > 0.8 || y > groundHeight(x, z) + 0.6) && y < t.pos.y + 6 && !pushOut({ x, z }, 2.2, y, y + 3, out)) {
         this.calling = { x, z, fx: x - Math.cos(bow) * 55, fz: z - Math.sin(bow) * 55, t: 0, a: bow };
         return;
       }

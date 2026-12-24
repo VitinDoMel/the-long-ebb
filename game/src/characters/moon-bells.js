@@ -143,6 +143,10 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
   get foot() {
     return this.list[0].pos;
   }
+  /** Where that bell will hang once the tide has settled. */
+  get shore() {
+    return this.stairs[this.step][0];
+  }
   /** Rings the bell under a pair of feet, if there is one. Returns its place in the peal and how hard it throws. */
   touch({ pos, vel }) {
     if (vel.y > 1) return null;

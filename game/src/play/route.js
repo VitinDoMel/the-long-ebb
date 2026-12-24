@@ -4,13 +4,14 @@ import { WORLD } from '../config.js';
 import { groundHeight, roadLines } from '../world/terrain.js';
 import { pushOut } from './solids.js';
 import { air } from '../world/atmosphere.js';
-import { wrapAngle, clamp } from '../kit/random.js';
+import { wrapAngle, clamp, ease } from '../kit/random.js';
 
 const G = 150,
   CELL = WORLD.size / G,
   MOTES = 150,
   GAP = 9,
-  LANE = 8; // how near a light counts as touched
+  LANE = 8, // how near a light counts as touched
+  GARLAND = 12; // touched lights that can circle the mast
 const cellOf = (v) => clamp(Math.floor((v + WORLD.half) / CELL), 0, G - 1);
 const centre = (c) => (c + 0.5) * CELL - WORLD.half;
 
@@ -43,16 +44,18 @@ export class Route {
         blending: THREE.AdditiveBlending,
         uniforms: air,
         vertexShader:
-          'attribute float order; varying vec2 vUv; varying float vA; uniform float uTime; void main(){ vUv=uv*2.-1.; vec4 c=viewMatrix*vec4(instanceMatrix[3].xyz,1.); float d=-c.z; float pulse=.5+.5*sin(uTime*3.-order*.55); float s=length(instanceMatrix[0].xyz); vA=s>0.?(.55+.45*pulse)*smoothstep(3.,14.,d)*(1.-smoothstep(900.,1300.,d)):0.; c.xy+=position.xy*(1.5+d*.0125)*(1.+pulse*.25); gl_Position=projectionMatrix*c; }',
+          'attribute float order; varying vec2 vUv; varying float vA; uniform float uTime; void main(){ vUv=uv*2.-1.; vec4 c=viewMatrix*vec4(instanceMatrix[3].xyz,1.); float d=-c.z; float pulse=.5+.5*sin(uTime*3.-order*.55); float s=length(instanceMatrix[0].xyz); vA=s>0.?(.55+.45*pulse)*smoothstep(3.,14.,d)*(1.-smoothstep(900.,1300.,d)):0.; c.xy+=position.xy*(1.5+d*.0125)*(1.+pulse*.25)*s; gl_Position=projectionMatrix*c; }',
         fragmentShader:
           'varying vec2 vUv; varying float vA; void main(){ float r=length(vUv); float core=smoothstep(.34,.2,r); float halo=pow(clamp(1.-r,0.,1.),2.4)*.55; vec3 c=mix(vec3(1.,.55,.16),vec3(1.,.95,.7),core); gl_FragColor=vec4(c*(core*1.5+halo)*vA,1.); }',
       });
-    this.order = new THREE.InstancedBufferAttribute(new Float32Array(MOTES), 1);
+    this.order = new THREE.InstancedBufferAttribute(new Float32Array(MOTES + GARLAND), 1);
     g.setAttribute('order', this.order);
-    this.motes = new THREE.InstancedMesh(g, m, MOTES);
+    this.motes = new THREE.InstancedMesh(g, m, MOTES + GARLAND);
     this.motes.frustumCulled = false;
     this.motes.renderOrder = 7;
     scene.add(this.motes);
+    this.hung = new Float32Array(GARLAND); // how far each light of the garland has come out, 0..1
+    this.o = new THREE.Object3D();
   }
   /** A* over a coarse grid: roads are quick, climbs are dear, cliffs are shut; open water is fair going for the skiff. */
   find(from, to, sea) {
@@ -210,8 +213,23 @@ export class Route {
     }
     if (near > 90 || Math.abs(sea.level - this.level) > 3) this.plot(pos, this.target, sea);
   }
+  /** Lights that were touched leave the road and wind up the mast; `full` 0..1 says how much of the garland is hung. */
+  garland({ x, y, z }, time, dt, full) {
+    const { o, hung } = this;
+    for (let k = 0; k < GARLAND; k++) {
+      const up = k / GARLAND,
+        a = time * 2.6 - up * 9;
+      hung[k] = ease(hung[k], up < full - 0.001 ? 1 : 0, 7, dt);
+      const wide = (2.3 - up * 1.6) * (2 - hung[k]);
+      o.position.set(x + Math.cos(a) * wide, y + 0.8 + up * 6.2, z + Math.sin(a) * wide);
+      o.scale.setScalar(hung[k] > 0.02 ? hung[k] * 0.62 : 0);
+      o.updateMatrix();
+      this.motes.setMatrixAt(MOTES + k, o.matrix);
+    }
+    this.motes.instanceMatrix.needsUpdate = true;
+  }
   lay(sea) {
-    const o = new THREE.Object3D();
+    const { o } = this;
     for (let i = 0; i < MOTES; i++) {
       const p = this.points[this.passed + 1 + i];
       if (p) {

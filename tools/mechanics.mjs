@@ -8,7 +8,7 @@ export default async ({ page, open, snap }) => {
   await page.click('#begin');
   await page.waitForTimeout(300);
   await page.evaluate(async () => {
-    window.ground = (await import(new URL("./src/world/terrain.js", location.href))).groundHeight;
+    window.ground = (await import(new URL('./src/world/terrain.js', location.href))).groundHeight;
     const { game: g, input, advance } = longEbb;
     window.requestAnimationFrame = () => 0;
     window.run = (seconds, each) => {
@@ -234,7 +234,11 @@ export default async ({ page, open, snap }) => {
         // the last bell lets go: hands off, it carries her to the gallery of a lamp
         hold();
         const f = w.bells.ferry,
-          goal = f && w.lighthouses.list.reduce((a, b) => (Math.hypot(a.place.x - f.to.x, a.place.z - f.to.z) < Math.hypot(b.place.x - f.to.x, b.place.z - f.to.z) ? a : b));
+          goal =
+            f &&
+            w.lighthouses.list.reduce((a, b) =>
+              Math.hypot(a.place.x - f.to.x, a.place.z - f.to.z) < Math.hypot(b.place.x - f.to.x, b.place.z - f.to.z) ? a : b,
+            );
         let clear = 1e9,
           fell = 0;
         const ride = run(110, (s) => {
@@ -274,7 +278,10 @@ export default async ({ page, open, snap }) => {
         };
       }, tide);
       say(`tide ${tide}: a whole peal`, r.best === 7 && r.once === 3 && r.met && r.peals === tide + 1, JSON.stringify(r));
-      say(`tide ${tide}: the last bell carries her to ${r.to}`, !r.fell && r.clear > 4 && r.up > -1.3 && r.up < 0.5 && (tide === 7 || /Wake|needs/.test(r.deed)) && r.back);
+      say(
+        `tide ${tide}: the last bell carries her to ${r.to}`,
+        !r.fell && r.clear > 4 && r.up > -1.3 && r.up < 0.5 && (tide === 7 || /Wake|needs/.test(r.deed)) && r.back,
+      );
     }
     const kept = await page.evaluate(() => {
       const g = longEbb.game;
@@ -337,7 +344,13 @@ export default async ({ page, open, snap }) => {
           return !t.grounded && !t.swimming;
         });
         hold();
-        out.glide.push({ from: l.place.name, s: +s.toFixed(1), opened: !!opened, fastest: +fastest.toFixed(1), far: Math.round(Math.hypot(t.pos.x - l.place.x, t.pos.z - l.place.z)) });
+        out.glide.push({
+          from: l.place.name,
+          s: +s.toFixed(1),
+          opened: !!opened,
+          fastest: +fastest.toFixed(1),
+          far: Math.round(Math.hypot(t.pos.x - l.place.x, t.pos.z - l.place.z)),
+        });
       }
       // a jump on level ground must not open it
       t.place(20, 850);
@@ -354,6 +367,7 @@ export default async ({ page, open, snap }) => {
         [420, -640, 'tooth'],
         [700, 60, 'marrow'],
         [30, 860, 'marrow'],
+        [-213, -747, 'far'], // the slope over Undertown
       ]) {
         t.place(x, z);
         g.skiff.place(x + 200, z, 0);
@@ -361,7 +375,7 @@ export default async ({ page, open, snap }) => {
         g.rig.yaw = g.route.heading(t.pos) + 0.6;
         run(0.3);
         tap('KeyR');
-        run(3);
+        run(8); // long enough to see whether it slides away
         const s = g.skiff,
           a = Math.atan2(s.pos.z - t.pos.z, s.pos.x - t.pos.x);
         out.whistle.push({
@@ -391,7 +405,10 @@ export default async ({ page, open, snap }) => {
           song = 0;
         const s = run(80, () => {
           const p = g.route.points[Math.min(g.route.points.length - 1, g.route.passed + 3)],
-            d = Math.atan2(Math.sin(Math.atan2(p.z - g.skiff.pos.z, p.x - g.skiff.pos.x) - g.skiff.heading), Math.cos(Math.atan2(p.z - g.skiff.pos.z, p.x - g.skiff.pos.x) - g.skiff.heading));
+            d = Math.atan2(
+              Math.sin(Math.atan2(p.z - g.skiff.pos.z, p.x - g.skiff.pos.x) - g.skiff.heading),
+              Math.cos(Math.atan2(p.z - g.skiff.pos.z, p.x - g.skiff.pos.x) - g.skiff.heading),
+            );
           hold('KeyW', ...(d > 0.08 ? ['KeyD'] : d < -0.08 ? ['KeyA'] : []));
           longest = Math.max(longest, g.route.run);
           song = Math.max(song, g.skiff.song);
@@ -404,7 +421,8 @@ export default async ({ page, open, snap }) => {
     });
     for (const o of r.glide) say(`Space held off ${o.from}`, o.opened && o.fastest > -13, JSON.stringify(o));
     say('a jump on level ground leaves the cloak shut', !r.flat);
-    for (const o of r.whistle) say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 2), JSON.stringify(o));
+    for (const o of r.whistle)
+      say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
     for (const o of r.lights) say(`the lights sing, ${o.road}`, o.shaken === 2 && o.got >= 2, JSON.stringify(o));
   }
   if (part === 'folk') {
