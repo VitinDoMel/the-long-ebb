@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { WORLD } from '../config.js';
 import { groundHeight, roadLines } from '../world/terrain.js';
 import { pushOut } from './solids.js';
+import { anyNear, pushShapes } from './shapes.js';
 import { air } from '../world/atmosphere.js';
 import { wrapAngle, clamp, ease } from '../kit/random.js';
 
@@ -10,8 +11,27 @@ const G = 150,
   CELL = WORLD.size / G,
   MOTES = 150,
   GAP = 9,
+  STEP = 2.5,
   LANE = 8, // how near a light counts as touched
   GARLAND = 12; // touched lights that can circle the mast
+const KNEE = [1.7], // the bow rides over whatever is lower
+  ROOM = 3.4; // half the way a hull needs
+/** True if a skiff at (x, z) on `y` would touch something, and `out` then says which way is clear. */
+const blocked = (x, y, z, room, out) => pushShapes({ x, y, z }, room, KNEE, out, 1) || pushOut({ x, z }, room, y, y + 2, out);
+/** The same line as points `gap` apart. */
+function spaced(line, gap) {
+  const points = [];
+  let carry = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, az] = line[i],
+      [bx, bz] = line[i + 1],
+      l = Math.hypot(bx - ax, bz - az);
+    let d = carry;
+    for (; d < l; d += gap) points.push({ x: ax + ((bx - ax) * d) / l, z: az + ((bz - az) * d) / l });
+    carry = d - l;
+  }
+  return points;
+}
 const cellOf = (v) => clamp(Math.floor((v + WORLD.half) / CELL), 0, G - 1);
 const centre = (c) => (c + 0.5) * CELL - WORLD.half;
 
@@ -30,13 +50,15 @@ export class Route {
     this.shut = new Uint8Array(G * G);
     const out = { x: 0, z: 0 };
     for (let j = 0; j < G; j++)
-      for (let i = 0; i < G; i++)
+      for (let i = 0; i < G; i++) {
+        const near = anyNear(centre(i), centre(j), CELL);
         for (let k = 0; k < 9; k++) {
           const x = centre(i) + ((k % 3) - 1) * 5.5,
             z = centre(j) + (((k / 3) | 0) - 1) * 5.5,
             y = groundHeight(x, z);
-          if (pushOut({ x, z }, 2, y, y + 2, out)) this.shut[j * G + i]++;
+          if (near ? blocked(x, y, z, 2, out) : pushOut({ x, z }, 2, y, y + 2, out)) this.shut[j * G + i]++;
         }
+      }
     const g = new THREE.PlaneGeometry(1, 1),
       m = new THREE.ShaderMaterial({
         transparent: true,
@@ -118,7 +140,7 @@ export class Route {
             cost[c] +
             d * (wet ? 1.1 : this.road[n] && this.road[c] ? 0.5 : 1.15) * (1 + slope * slope * 26) +
             (slope > 0.8 && !(this.road[n] && this.road[c]) ? 60 : 0) +
-            this.shut[n] * 3;
+            this.shut[n] * 10;
           if (w < cost[n]) {
             cost[n] = w;
             back[n] = c;
@@ -154,22 +176,40 @@ export class Route {
       this.lay(sea);
       return;
     }
-    const raw = this.find(from, target, sea);
-    let carry = 0;
-    for (let i = 0; i < raw.length - 1; i++) {
-      const [ax, az] = raw[i],
-        [bx, bz] = raw[i + 1],
-        l = Math.hypot(bx - ax, bz - az);
-      for (let d = carry; d < l; d += GAP) {
-        const t = d / l;
-        this.points.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t });
-        carry = d + GAP - l;
-      }
-      this.length += l;
-    }
+    // close steps first, so that no wall slips between two of them; the lights are then hung along what is left
+    const line = this.clear(spaced(this.find(from, target, sea), STEP), sea);
+    for (let i = 1; i < line.length; i++) this.length += Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z);
+    this.points = spaced(
+      line.map((p) => [p.x, p.z]),
+      GAP,
+    );
     if (target.gate) this.roundTo(target);
     else this.points.push({ x: target.x, z: target.z });
     this.lay(sea);
+  }
+  /** Wherever the smoothing has drawn the line into a hull or a wall, it is moved to the open side and eased again. */
+  clear(line, sea) {
+    const out = { x: 0, z: 0 };
+    let look = line.map((_, i) => i);
+    for (let pass = 0; pass < 5 && look.length; pass++) {
+      const eased = new Set();
+      for (const i of look) {
+        const p = line[i];
+        let moved = false;
+        for (let k = 0; k < 4 && blocked(p.x, Math.max(groundHeight(p.x, p.z), sea.level - 0.42), p.z, ROOM, out); k++) {
+          p.x += out.x * 1.1;
+          p.z += out.z * 1.1;
+          moved = true;
+        }
+        if (moved) for (let n = Math.max(1, i - 3); n <= Math.min(line.length - 2, i + 3); n++) eased.add(n);
+      }
+      look = pass < 4 ? [...eased].sort((a, b) => a - b) : [];
+      for (const i of look) {
+        line[i].x = (line[i - 1].x + line[i].x * 2 + line[i + 1].x) / 4;
+        line[i].z = (line[i - 1].z + line[i].z * 2 + line[i + 1].z) / 4;
+      }
+    }
+    return line;
   }
   /** The last few lights go round the foot of a tower to the gate of its stair. */
   roundTo({ x, z, gate }) {

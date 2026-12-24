@@ -128,6 +128,7 @@ export class Skiff {
     this.vel = new THREE.Vector3();
     this.heading = -Math.PI / 2;
     this.spin = 0;
+    this.skirt = { side: 0, left: 0 }; // which way it is going round a wall, and for how much longer
     this.lean = 0;
     this.boom = 0;
     this.belly = 0.6;
@@ -240,6 +241,7 @@ export class Skiff {
     this.heading = heading;
     this.spin = 0;
     this.airTime = 0;
+    this.skirt = { side: 0, left: 0 };
   }
   /** Helm: steer -1..1, sheet (sail out), brake, hop. */
   update(dt, helm, wind, sea) {
@@ -278,7 +280,11 @@ export class Skiff {
       }
     }
     const bite = clamp(Math.abs(along) / 7, 0.28, 1) / (1 + Math.max(0, along - 14) * 0.028);
-    this.spin = ease(this.spin, helm.steer * SAIL.turn * bite * (along < -0.5 ? -1 : 1) * (this.grounded || this.afloat ? 1 : 0.5), 6, dt);
+    // touching a wall, the hull goes round it by the side it took first, whatever the helm says, unless she brakes
+    const k = this.skirt;
+    if (k.left > 0) k.left = helm.brake ? 0 : k.left - dt;
+    const steer = k.left > 0 && helm.steer * k.side < 0 ? 0 : helm.steer;
+    this.spin = ease(this.spin, steer * SAIL.turn * bite * (along < -0.5 ? -1 : 1) * (this.grounded || this.afloat ? 1 : 0.5), 6, dt);
     this.heading = wrapAngle(this.heading + this.spin * dt);
     const gx = Math.cos(this.heading),
       gz = Math.sin(this.heading),
@@ -351,7 +357,11 @@ export class Skiff {
   }
   /** Nose along a wall instead of butting at it. */
   glance(gx, gz, nx, nz, dt) {
-    if (gx * nx + gz * nz < 0) this.heading = wrapAngle(this.heading + (gx * nz - gz * nx >= 0 ? 1 : -1) * 2.2 * dt);
+    if (gx * nx + gz * nz >= 0) return;
+    const k = this.skirt;
+    if (k.left <= 0) k.side = gx * nz - gz * nx >= 0 ? 1 : -1;
+    k.left = 0.7;
+    this.heading = wrapAngle(this.heading + k.side * 2.2 * dt);
   }
   /** Rest the parked skiff on whatever is under it. */
   idle(dt, wind, sea) {

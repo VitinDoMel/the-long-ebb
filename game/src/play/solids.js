@@ -68,7 +68,7 @@ export function floorAt(x, z, y, step) {
   return best;
 }
 
-/** Push a round body out of any outline it is inside: true if it touched one, and `out` gets the correction. `ramps`: true for only those, false for all but those. */
+/** Push a round body out of any outline it is inside: true if it touched one, and `out` gets the correction. `ramps`: true for only those and stairs, as a hull meets them, false for all but those. */
 export function pushOut(pos, radius, foot, head, out, ramps = null) {
   out.x = 0;
   out.z = 0;
@@ -76,7 +76,17 @@ export function pushOut(pos, radius, foot, head, out, ramps = null) {
   if (!list) return false;
   let hit = false;
   for (const s of list) {
-    if (s.kind === 'stair' || s.kind === 'deck') continue;
+    if (s.kind === 'deck') continue;
+    if (s.kind === 'stair') {
+      // steps are for feet: a hull is kept off the whole flight
+      const d = Math.hypot(pos.x + out.x - s.x, pos.z + out.z - s.z),
+        need = s.outer + radius;
+      if (ramps !== true || d >= need || d < 1e-4 || foot > s.top || head < s.base) continue;
+      out.x += ((pos.x + out.x - s.x) / d) * (need - d);
+      out.z += ((pos.z + out.z - s.z) / d) * (need - d);
+      hit = true;
+      continue;
+    }
     if (head < s.base || (ramps !== null && ramps !== (s.top2 !== undefined && s.top2 !== s.top))) continue;
     const dx = pos.x + out.x - s.x,
       dz = pos.z + out.z - s.z;

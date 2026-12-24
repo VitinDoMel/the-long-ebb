@@ -357,6 +357,45 @@ export default async ({ page, open, snap }) => {
     );
     return;
   }
+  // `REEFS=0,1 SEED=7`: at each of these tides, sail from lamp to lamp for a while and say where the hull was held fast
+  if (process.env.REEFS) {
+    for (const tide of process.env.REEFS.split(',').map(Number)) {
+      await page.evaluate(
+        async ([tide, first]) => {
+          window.GH = (await import('/src/world/terrain.js')).groundHeight;
+          window.tell = true;
+          window.stucks = 0;
+          const g = longEbb.game,
+            all = g.world.lighthouses.list.map((l) => l.place);
+          g.world.sea.setStep(tide, true);
+          g.traveller.riding = true;
+          let seed = first + tide;
+          const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+          let trips = 0,
+            late = 0,
+            last = all[0];
+          while (trips < 7) {
+            const from = all[Math.floor(chance() * all.length)],
+              to = all[Math.floor(chance() * all.length)],
+              turn = chance() * 6.28;
+            if (from === to || from === last) continue;
+            last = from;
+            g.skiff.place(from.x + Math.cos(turn) * (from.pad + 6), from.z + Math.sin(turn) * (from.pad + 6), turn);
+            g.traveller.riding = true;
+            trips++;
+            if (!sailTo(to, 30, 200).arrived) {
+              late++;
+              window.log.push(`never came from ${from.name} to ${to.name}, at ${g.skiff.pos.toArray().map(Math.round)}`);
+            }
+          }
+          window.log.push(`tide ${tide}: ${trips} trips, ${window.stucks} times held, ${late} never arrived`);
+        },
+        [tide, Number(process.env.SEED ?? 7)],
+      );
+      await done('reefs');
+    }
+    return;
+  }
   // `BELOW=1`: whistled for from every gallery, with the skiff come to lie right under it
   if (process.env.BELOW) {
     await page.evaluate(() => {

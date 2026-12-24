@@ -26,7 +26,15 @@ class Shape {
     this.reach = geometry.boundingSphere.center.length() + geometry.boundingSphere.radius;
     const count = this.p.length / 9;
     this.all = Array.from({ length: count }, (_, i) => i);
-    if (count < 700) return;
+    // the box round each triangle, so that the far ones cost next to nothing
+    this.box = new Float32Array(count * 6);
+    for (let i = 0; i < this.p.length; i++) {
+      const at = Math.floor(i / 9) * 6 + (i % 3),
+        v = this.p[i];
+      this.box[at] = i % 9 < 3 ? v : Math.min(this.box[at], v);
+      this.box[at + 3] = i % 9 < 3 ? v : Math.max(this.box[at + 3], v);
+    }
+    if (count < 150) return;
     this.cells = new Map();
     for (let i = 0; i < count; i++) {
       const [x0, x1, z0, z1] = this.span(i);
@@ -56,9 +64,15 @@ class Shape {
       v0 = Math.floor((z - r) / CELL),
       v1 = Math.floor((z + r) / CELL);
     if (u0 === u1 && v0 === v1) return this.cells.get(key(u0, v0)) ?? [];
-    const found = new Set();
-    for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) for (const i of this.cells.get(key(u, v)) ?? []) found.add(i);
+    const found = []; // one that stands in two cells comes twice, and that does no harm
+    for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) for (const i of this.cells.get(key(u, v)) ?? []) found.push(i);
     return found;
+  }
+  /** True if triangle i cannot be within r of point q. */
+  far(i, q, r) {
+    const { box } = this,
+      k = i * 6;
+    return q.x + r < box[k] || q.y + r < box[k + 1] || q.z + r < box[k + 2] || q.x - r > box[k + 3] || q.y - r > box[k + 4] || q.z - r > box[k + 5];
   }
   load(i) {
     a.fromArray(this.p, i * 9);
@@ -103,12 +117,14 @@ function* around(x, z, r) {
   for (const one of yards.get(key(Math.floor(x / YARD), Math.floor(z / YARD))) ?? []) if (Math.hypot(one.x - x, one.z - z) < one.r + r) yield one;
 }
 
+/** Is there any shape within r of here at all? */
+export const anyNear = (x, z, r) => !around(x, z, r).next().done;
 /** Push an upright body, felt at each of `heights` as a ball of radius r, sideways out of whatever it touches. */
-export function pushShapes(p, r, heights, out) {
+export function pushShapes(p, r, heights, out, passes = 3) {
   out.x = 0;
   out.z = 0;
   let touched = false;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < passes; pass++) {
     let worst = 0,
       px = 0,
       pz = 0;
@@ -117,8 +133,8 @@ export function pushShapes(p, r, heights, out) {
         from.set(p.x + out.x, p.y + h, p.z + out.z).applyMatrix4(one.inv);
         const reach = r / one.s;
         for (const i of one.shape.near(from.x, from.z, reach)) {
+          if (one.shape.far(i, from, reach)) continue;
           one.shape.load(i);
-          if (from.y - reach > Math.max(a.y, b.y, c.y) || from.y + reach < Math.min(a.y, b.y, c.y)) continue;
           face.closestPointToPoint(from, hit);
           const d = hit.distanceTo(from);
           if (!(d < reach) || d < 1e-5) continue; // a triangle without area answers NaN
