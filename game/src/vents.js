@@ -20,12 +20,12 @@ export class Vents {
     for (const v of this.list) {
       const g = f.group(); g.position.set(v.x, v.y, v.z); scene.add(g);
       const m = new THREE.Mesh(column, material); m.position.set(v.x, v.y, v.z); m.renderOrder = 6; scene.add(m);
-      for (let i = 0; i < 14; i += 2) addPost(v.x + Math.cos(i * 0.449) * 5, v.z + Math.sin(i * 0.449) * 5, 0.9, v.y - 2, v.y + 1);
+      for (let i = 0; i < 14; i += 2) addPost(v.x + Math.cos(i * 0.449) * 5, v.z + Math.sin(i * 0.449) * 5, 0.45, v.y - 2, v.y + 0.6); // low and slim: a rim to step through, not a fence
     }
   }
-  /** Lift 0..1 for an open cloak at a point. */
+  /** For an open cloak at a point: how hard the air lifts (0..1) and the way back to the middle of the column. */
   lift(p) {
-    for (const v of this.list) { const d = Math.hypot(p.x - v.x, p.z - v.z), h = p.y - v.y; if (d < RADIUS && h < TALL) return (1 - (d / RADIUS) * 0.4) * Math.min(1, (TALL - h) / 14); }
-    return 0;
+    for (const v of this.list) { const d = Math.hypot(p.x - v.x, p.z - v.z), h = p.y - v.y; if (d < RADIUS && h < TALL) return { power: (1 - (d / RADIUS) * 0.4) * Math.min(1, (TALL - h) / 14), x: v.x - p.x, z: v.z - p.z }; }
+    return null;
   }
 }

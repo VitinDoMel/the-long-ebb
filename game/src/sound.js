@@ -53,7 +53,7 @@ export class Sound {
   update(dt, s) {
     const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime, set = (p, v, k = 0.25) => p.setTargetAtTime(v, t, k);
     set(this.wind.g.gain, 0.05 + s.gust * 0.07 + clamp(s.speed / 60, 0, 0.3) * 0.35); set(this.wind.f.frequency, 240 + s.gust * 260 + s.speed * 11);
-    set(this.roll.g.gain, s.riding && s.grounded && !s.water ? clamp(s.speed / 26, 0, 1) * 0.55 : 0, 0.08); set(this.roll.f.frequency, 120 + s.speed * 9);
+    set(this.roll.g.gain, s.riding && s.grounded && !s.water ? clamp(s.speed / 26, 0, 1) * 0.2 : 0, 0.08); set(this.roll.f.frequency, 120 + s.speed * 9);
     set(this.surf.g.gain, clamp(s.shore, 0, 1) * (0.1 + 0.07 * Math.sin(t * 0.7)) + (s.water && s.riding ? clamp(s.speed / 30, 0, 1) * 0.2 : 0));
     if (s.bells > 0 && Math.random() < dt * 0.55 * s.bells) this.bell([196, 220, 261.6, 293.7, 174.6][(Math.random() * 5) | 0], 0.05 + 0.09 * s.bells * Math.random());
     while (this.next < t + 0.3) {

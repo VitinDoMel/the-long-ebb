@@ -77,6 +77,11 @@ export class OldTenement {
     }
     return this.path[0];
   }
+  /** Set a foot down: on the ground where the leg can reach it, or drawn in toward the body until it can. */
+  plant(foot) {
+    for (let k = 0; k < 6; k++) { foot.y = groundHeight(foot.x, foot.z); if (Math.abs(foot.y - this.pos.y) < 9) return; foot.x += (this.pos.x - foot.x) * 0.16; foot.z += (this.pos.z - foot.z) * 0.16; }
+    foot.y = clamp(foot.y, this.pos.y - 9, this.pos.y + 9);
+  }
   move(dt, settle = false) {
     this.travel += dt * 3.4;
     const a = this.along(this.travel), b = this.along(this.travel + 6);
@@ -94,10 +99,10 @@ export class OldTenement {
     const busy = [0, 1].map((p) => this.legs.some((l) => l.phase === p && l.step < 1));
     for (const leg of this.legs) {
       world(leg.rest, 0, home);
-      if (settle) { leg.foot.copy(home); leg.foot.y = groundHeight(home.x, home.z); }
-      if (leg.step >= 1 && !busy[1 - leg.phase] && Math.hypot(leg.foot.x - home.x, leg.foot.z - home.z) > 4.6) { leg.step = 0; leg.from.copy(leg.foot); world(leg.rest, 5, leg.to); leg.to.y = groundHeight(leg.to.x, leg.to.z); }
+      if (settle) { this.plant(leg.foot.copy(home)); }
+      if (leg.step >= 1 && (!busy[1 - leg.phase] || leg.foot.distanceTo(leg.thigh.position) > THIGH + SHIN - 1) && Math.hypot(leg.foot.x - home.x, leg.foot.z - home.z) > 3.6) { leg.step = 0; leg.from.copy(leg.foot); world(leg.rest, 5, leg.to); this.plant(leg.to); }
       if (leg.step < 1) {
-        leg.step = Math.min(1, leg.step + dt * 0.95);
+        leg.step = Math.min(1, leg.step + dt * 1.15);
         const t = leg.step * leg.step * (3 - 2 * leg.step);
         leg.foot.lerpVectors(leg.from, leg.to, t); leg.foot.y += Math.sin(t * Math.PI) * 4.4;
         if (leg.step === 1) this.stomps.push({ x: leg.foot.x, y: leg.foot.y, z: leg.foot.z });
@@ -108,7 +113,8 @@ export class OldTenement {
       d.normalize(); bend.set(0, 1, 0).addScaledVector(d, -d.y).normalize();
       knee.copy(hip).addScaledVector(d, Math.cos(angle) * THIGH).addScaledVector(bend, Math.sin(angle) * THIGH);
       leg.thigh.position.copy(hip); leg.thigh.lookAt(knee.clone().multiplyScalar(-1).addScaledVector(hip, 2));
-      leg.shin.position.copy(knee); leg.shin.lookAt(leg.foot.clone().multiplyScalar(-1).addScaledVector(knee, 2));
+      leg.shin.position.copy(knee); leg.shin.scale.z = Math.max(1, knee.distanceTo(leg.foot) / SHIN); // a touch of give, so the tip always meets the sand
+       leg.shin.lookAt(leg.foot.clone().multiplyScalar(-1).addScaledVector(knee, 2));
     }
   }
 }

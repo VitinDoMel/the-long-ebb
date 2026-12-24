@@ -28,10 +28,10 @@ export class Traveller {
     this.swimming = depth > 1.15;
     const top = this.swimming ? WALK.swim * (wish.run ? 1.6 : 1) : wish.run ? WALK.run : WALK.walk;
     if (this.gliding) {
-      const g = wind.gust(p.x, p.z) * 5.5, s = WALK.glideSpeed;
-      const tx = Math.cos(this.heading) * s * (0.55 + want * 0.45) + wind.dir.x * g, tz = Math.sin(this.heading) * s * (0.55 + want * 0.45) + wind.dir.y * g;
+      const g = wind.gust(p.x, p.z) * 5.5, s = WALK.glideSpeed, idle = lift ? 1 - want : 0; // hands off inside a vent, she hangs in the column; steer and she leaves it
+      const go = s * (0.55 + want * 0.45) * (1 - idle * 0.8), tx = Math.cos(this.heading) * go + wind.dir.x * g * (1 - idle) + (lift?.x ?? 0) * idle * 1.6, tz = Math.sin(this.heading) * go + wind.dir.y * g * (1 - idle) + (lift?.z ?? 0) * idle * 1.6;
       v.x = ease(v.x, tx, 1.4, dt); v.z = ease(v.z, tz, 1.4, dt);
-      v.y = ease(v.y, lift > 0 ? 11 * lift : -WALK.glideFall / this.cloak, lift > 0 ? 1.6 : 4, dt);
+      v.y = ease(v.y, lift ? 11 * lift.power : -WALK.glideFall / this.cloak, lift ? 1.6 : 4, dt);
     } else {
       const rate = (this.grounded || this.swimming ? WALK.accel * (want > 0.05 ? 1 : 1.25) : WALK.airAccel) * dt;
       let dx = wish.x * top - v.x, dz = wish.z * top - v.z;
