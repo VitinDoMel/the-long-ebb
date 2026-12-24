@@ -299,10 +299,13 @@ export default async ({ page, open, snap }) => {
         'page',
         'lost',
         'lamp',
+        'home',
+        'whale',
+        'whale-splash',
       ]) {
         s.wind.g.gain.value = s.roll.g.gain.value = s.surf.g.gain.value = 0;
         s.play(n);
-        out[n] = await listen(n === 'lamp' ? 2600 : 420);
+        out[n] = await listen(n === 'lamp' || n === 'home' || n === 'whale' ? 2600 : 420);
       }
       s.mute(true);
       await new Promise((r) => setTimeout(r, 900));

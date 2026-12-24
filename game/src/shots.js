@@ -115,15 +115,15 @@ const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps
 const SCENES = {
   /** Four lamps lit, running down to the new shore with Old Tenement ahead and the course climbing to Old Marrow. */
   cover(game) {
-    setHour(18.2);
+    setHour(18.8);
     veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']);
     game.journey.lumens = 4;
     told(game, ['tam', 'quill', 'pell', 'bray']);
-    crabAt(game, 315);
+    crabAt(game, 296);
     const plan = underSail(game, { x: 376, z: 268, heading: 0.25, yaw: 0.7, wind: -0.9, zoom: 0.62, pitch: 0.08, aim: 'marrow' });
     return {
       ...plan,
-      steps: 116,
+      steps: 112,
       each() {
         plan.each();
         game.world.rays.escort(game.skiff, 1);

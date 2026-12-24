@@ -148,7 +148,32 @@ export class Sound {
       [440, 554.4, 659.3, 880].forEach((f, i) => this.tone(f, { at: 0.1 + i * 0.1, len: 1.8, vol: 0.1 }));
     } else if (name === 'page') this.puff(2600, 0.14, 0.16, 0.6);
     else if (name === 'lost') [392, 311, 233].forEach((f, i) => this.tone(f, { at: i * 0.35, len: 2.4, vol: 0.12, type: 'triangle' }));
-    else if (name === 'lamp') {
+    else if (name === 'whale')
+      [0, 3.1, 6.4].forEach((at, i) => {
+        this.tone([110, 146.8, 98][i], { at, len: 2.8, vol: 0.17, attack: 0.7, slide: [70, -50, 95][i], hall: 1 });
+        this.tone([220, 293.7, 196][i], { at: at + 0.1, len: 2.4, vol: 0.05, attack: 0.8, slide: [150, -90, 190][i], hall: 1 });
+      });
+    else if (name === 'whale-splash') {
+      this.puff(110, 1.1, 1.3);
+      this.puff(800, 1.5, 0.7, 0.5);
+    } else if (name === 'home') {
+      // the harp's four roots, gathered into one slow hymn: each bar opens on a bell and the tune climbs home
+      this.bell(73.4, 0.26);
+      [
+        [73.4, 220, 293.7, 370],
+        [98, 246.9, 293.7, 392],
+        [82.4, 246.9, 329.6, 392],
+        [110, 277.2, 329.6, 440],
+        [73.4, 293.7, 370, 440],
+        [98, 293.7, 392, 493.9],
+        [110, 329.6, 440, 554.4],
+        [73.4, 293.7, 370, 587.3],
+      ].forEach((chord, bar) => {
+        const at = 0.4 + bar * 3.1;
+        chord.forEach((f, i) => this.tone(f, { at: at + i * 0.09, len: 4.6, vol: i ? 0.05 : 0.12, attack: 0.5, type: 'triangle', hall: 1 }));
+        [0, 1.05, 2.05].forEach((late, i) => this.tone(chord[[3, 2, 3][i]] * 2, { at: at + late, len: 2.4, vol: 0.06, attack: 0.02, hall: 1 }));
+      });
+    } else if (name === 'lamp') {
       this.bell(110, 0.26);
       [146.8, 220, 293.7, 370, 440, 587.3, 740, 880].forEach((f, i) => {
         this.tone(f, { at: 0.3 + i * 0.24, len: 5.5 - i * 0.2, vol: 0.12, attack: 0.05, type: i < 3 ? 'triangle' : 'sine', hall: 1 });

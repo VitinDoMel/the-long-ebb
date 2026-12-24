@@ -1,0 +1,120 @@
+// Grandmother's family: three whales who come back with the last of the water, and stay. They swim with the skiff and leap.
+import * as THREE from 'three';
+import { Forge } from '../kit/forge.js';
+import { groundHeight } from '../world/terrain.js';
+import { clamp, ease, lerp, smoothstep } from '../kit/random.js';
+
+const SIDES = 14,
+  EVERY = 15, // seconds between one whale's leaps
+  LEAP = 3.4; // seconds in the air and out again
+/** Along the body, nose first: [z, half width, height of the back, depth of the belly]. */
+const BODY = [
+  [-13.4, 0.5, 0.2, 0.5],
+  [-12, 1.8, 0.8, 1.5],
+  [-9, 2.8, 1.6, 2.7],
+  [-5, 3.4, 2.4, 3.2],
+  [0, 3.3, 2.7, 2.9],
+  [4, 2.5, 2.3, 1.9],
+  [8, 1.4, 1.5, 0.9],
+  [12, 0.5, 0.7, 0.3],
+];
+
+function body() {
+  const f = new Forge(210);
+  f.shade = 0.03;
+  const rings = BODY.map(([z, wide, back, belly]) =>
+    Array.from({ length: SIDES }, (_, i) => {
+      const a = (i / SIDES) * Math.PI * 2;
+      return [Math.cos(a) * wide, Math.sin(a) * (Math.sin(a) > 0 ? back : belly), z];
+    }),
+  );
+  f.on('double', () => {
+    f.loft(rings, (r, i) => (i >= SIDES / 2 ? (i % 2 ? '#fff4dc' : '#ecd9bd') : i === 0 || i === SIDES / 2 - 1 ? '#5a78bd' : '#35498c'), true);
+    for (const s of [-1, 1]) {
+      f.quad('#35498c', [s * 2.9, -1, -7], [s * 3, -1.3, -4], [s * 8.4, -3, -0.6], [s * 7.4, -2.6, -2.8]);
+      f.quad('#fff4dc', [s * 2.9, -1.2, -7], [s * 3, -1.5, -4], [s * 8.4, -3.2, -0.6], [s * 7.4, -2.8, -2.8]);
+    }
+    f.quad('#35498c', [0, 2.2, 4], [0, 1.6, 7], [0, 3.4, 6.8], [0, 3.2, 6.2]);
+  });
+  for (const s of [-1, 1]) f.ball('#1d1830', s * 2.75, -0.15, -9.2, 0.2, 0.24, 0.24, 1);
+  for (const [x, y, z] of [
+    [0.9, 1.2, -11],
+    [-0.7, 1.5, -10],
+    [1.6, 1.6, -8.5],
+    [-1.9, 1.2, -9],
+  ])
+    f.ball('#f6ead2', x, y, z, 0.22, 0.16, 0.22, 0);
+  return f.group();
+}
+function flukes() {
+  const f = new Forge(211);
+  f.shade = 0.03;
+  f.on('double', () => {
+    for (const s of [-1, 1]) f.quad('#35498c', [0, 0, 0], [s * 4.8, 0.1, 3.2], [s * 4, 0, 4], [0, 0, 2.4]);
+  });
+  return f.group();
+}
+
+export class Whales {
+  constructor(scene) {
+    this.pod = [1.3, 1, 0.55].map((size, i) => {
+      const root = new THREE.Group(),
+        tail = flukes();
+      tail.position.set(0, 0.2, 11.4);
+      root.add(body(), tail);
+      root.scale.setScalar(size);
+      root.rotation.order = 'YXZ';
+      root.visible = false;
+      scene.add(root);
+      return { root, tail, size, turn: i * 2.3, reach: 40 + i * 9, first: 2 + i * 2.6, depth: 0 };
+    });
+    this.home = false; // true once the sea is back
+    this.centre = { x: 0, z: 0 };
+    this.clock = 0;
+    this.splashes = [];
+  }
+  /** Bring them to circle a place. */
+  gather(x, z) {
+    this.home = true;
+    this.centre = { x, z };
+    this.clock = 0;
+    for (const w of this.pod) w.depth = 0;
+  }
+  /** skiff: the one being sailed, or null. */
+  update(dt, level, skiff) {
+    if (!this.home) return;
+    this.clock += dt;
+    if (skiff) {
+      const near = 1 - Math.exp(-0.5 * dt),
+        c = Math.cos(skiff.heading),
+        s = Math.sin(skiff.heading);
+      this.centre.x += (skiff.pos.x + c * 50 - s * 78 - this.centre.x) * near;
+      this.centre.z += (skiff.pos.z + s * 50 + c * 78 - this.centre.z) * near;
+    }
+    for (const w of this.pod) this.swim(w, dt, level);
+  }
+  swim(w, dt, level) {
+    const at = w.root.position,
+      a = w.turn + this.clock * (7.5 / w.reach),
+      x = this.centre.x + Math.cos(a) * w.reach,
+      z = this.centre.z + Math.sin(a) * w.reach;
+    // where the water is thin they stay down
+    w.depth = ease(w.depth, level - groundHeight(x, z) > 10 ? 1 : 0, 1.4, dt);
+    w.root.visible = w.depth > 0.02;
+    const since = (((this.clock - w.first) % EVERY) + EVERY) % EVERY,
+      u = since / LEAP,
+      up = clamp(4 * u * (1 - u), 0, 1),
+      leaping = u < 1 ? 1 : Math.max(1 - smoothstep(0, 1.6, since - LEAP), smoothstep(EVERY - 1.8, EVERY, since)),
+      roll = Math.sin(this.clock * 0.9 + w.turn);
+    const y = lerp(-2.2 + roll * 1.5, -9 + up * 19, leaping) * w.size;
+    at.set(x, level + y - (1 - w.depth) * 16, z);
+    w.root.rotation.set(
+      lerp(Math.cos(this.clock * 0.9 + w.turn) * 0.1, u < 1 ? 1.05 - u * 2.1 : 0.9 * (since > LEAP + 1.6 ? 1 : -1), leaping * 0.95),
+      -a - Math.PI,
+      u < 1 ? up * 0.5 : 0,
+    );
+    w.tail.rotation.x = Math.sin(this.clock * 2.2 + w.turn) * 0.35;
+    const before = u - dt / LEAP;
+    for (const edge of [0.2, 0.84]) if (before < edge && u >= edge && w.depth > 0.5) this.splashes.push({ x, y: level, z, size: w.size });
+  }
+}

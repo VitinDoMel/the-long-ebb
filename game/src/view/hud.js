@@ -1,6 +1,8 @@
 // What is written over the world: the task card, compass, tide glass, small chart, purse, prompts, letters and the final ledger.
 import { LIGHTS, WONDERS, PLACES, HOME } from '../places.js';
 import { TIDES } from '../config.js';
+import { FOLK } from '../characters/wayfarers.js';
+import { shelf } from '../play/homecoming.js';
 import { wrapAngle, clamp } from '../kit/random.js';
 
 const $ = (s) => document.querySelector(s);
@@ -45,6 +47,11 @@ export class Hud {
   }
   banner(small, big, line = '', hold = 4.6) {
     this.queue.push({ small, big, line, hold });
+  }
+  /** A banner that will not wait its turn. */
+  caption(small, big, line, hold) {
+    this.quiet();
+    this.banner(small, big, line, hold);
   }
   letter(small, title, body, foot, hold = 11) {
     $('#letter small').textContent = small;
@@ -335,11 +342,21 @@ export class Hud {
       '<li style="--c:#fff3d6;">Salt road</li><li style="--c:repeating-linear-gradient(90deg,#d23f2c 0 .4rem,transparent .4rem .65rem)">Your course</li><li style="--c:#4fb3b0">Sea now</li><li style="--c:repeating-linear-gradient(135deg,#1f86a4 0 .13rem,#eac2a0 .13rem .4rem)">Next tide</li>',
     );
   }
-  ledger(journey, traveller, skiff, again) {
-    const min = Math.round(journey.time / 60),
-      el = $('#ledger'),
-      rest = journey.lost ? `The tide kept ${journey.lost} thing${journey.lost > 1 ? 's' : ''} for itself.` : 'Nothing was left behind.';
-    el.innerHTML = `<h2>The sea came home</h2><p>Aunt Bask heard it before she saw it. ${rest}</p><dl><dt>Lamps lit</dt><dd>7 of 7</dd><dt>Keepsakes carried home</dt><dd>${journey.kept} of 11</dd><dt>Neighbours warned in time</dt><dd>${journey.warned} of 6</dd><dt>Wonders charted</dt><dd>${WONDERS.filter((w) => journey.places[w.id].known).length} of 10</dd><dt>Lumens gathered</dt><dd>${journey.gathered}</dd><dt>Sailed</dt><dd>${(skiff.sailed / 1000).toFixed(1)} km</dd><dt>Walked</dt><dd>${(traveller.walked / 1000).toFixed(1)} km</dd><dt>Time under sail and foot</dt><dd>${min} min</dd></dl><button>Sail the new sea</button>`;
+  /** The last page: who came home, what came with them, and how far it was. */
+  ledger(journey, traveller, skiff, word, again) {
+    const el = $('#ledger'),
+      km = (metres) => `${(metres / 1000).toFixed(1)} km`,
+      wonders = WONDERS.filter((w) => journey.places[w.id].known).length;
+    const people = FOLK.map((one) => {
+      const dry = journey.folk[one.id] === 'warned';
+      return `<li class="${dry ? 'dry' : ''}"><i></i>${one.name}<small>${dry ? 'warned in time' : 'got wet boots'}</small></li>`;
+    });
+    const things = shelf(journey).map((k) => `<li class="${k.kept ? 'kept' : ''}">${k.name}</li>`);
+    el.innerHTML = `<small>The first evening with a sea</small><h2>The sea came home</h2><p>${word}</p>
+<h3>On the hill</h3><ul class="people">${people.join('')}</ul>
+<h3>On the shelf, ${journey.kept} of 11</h3><ul class="things">${things.join('')}</ul>
+<p class="road">${km(skiff.sailed)} sailed and ${km(traveller.walked)} walked in ${Math.round(journey.time / 60)} minutes. ${wonders} of 10 wonders on the chart. ${journey.gathered} lumens burnt.</p>
+<button>Sail the new sea</button>`;
     $('#hint').classList.remove('on');
     el.hidden = false;
     el.querySelector('button').onclick = () => {

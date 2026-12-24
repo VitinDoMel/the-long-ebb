@@ -9,6 +9,7 @@ import { CameraRig, orbitShot } from '../view/camera-rig.js';
 import { Spyglass } from './spyglass.js';
 import { Route } from './route.js';
 import { FirstSteps } from './first-steps.js';
+import { Homecoming, lastWord, outline } from './homecoming.js';
 import { World } from '../world/world.js';
 import { Chart } from '../view/chart.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
@@ -69,6 +70,11 @@ export class Game {
     j.restore(saved);
     for (const l of this.world.lighthouses.list) if (j.places[l.place.id].lit) l.lamp.light(true);
     this.world.sea.setStep(j.step, true);
+    if (j.done) {
+      const bones = placeById('grandmother');
+      this.world.whales.gather(bones.x, bones.z);
+      outline(this.world.scene, bones);
+    }
     this.chart.paint(TIDES[j.step], j.step);
     const e = saved.extra;
     if (e) {
@@ -140,6 +146,10 @@ export class Game {
         s.idle(dt, w.wind, w.sea);
       }
     }
+    if (this.finale?.update(dt)) {
+      this.finale = null;
+      this.freeze = dt;
+    }
     if (this.freeze > 0 && (this.freeze -= dt) <= 0) {
       this.rig.scene = null;
       if (this.after) {
@@ -177,7 +187,7 @@ export class Game {
     );
     t.model.root.visible = !(this.aiming && this.rig.dist < 1.4);
     t.model.scarf.visible = t.model.root.visible;
-    w.update(dt, this.time, this.camera.position, on.pos, t.riding ? s : null);
+    w.update(dt, this.time, this.camera.position, this.finale?.focus ?? on.pos, t.riding ? s : null);
     w.trails.behind(s, dt, w.wind, w.sea);
     w.trails.roll(s);
     w.keepsakes.update(this.time, j, w.sea);
@@ -193,6 +203,10 @@ export class Game {
           this.sound.play('stomp');
         }
       }
+    }
+    for (const f of w.whales.splashes.splice(0)) {
+      w.trails.burst(f.x, f.y + 0.5, f.z, Math.round(70 * f.size), 21 * f.size, 1.7 * f.size, 1);
+      if (this.camera.position.distanceTo(f) < 260) this.sound.play('whale-splash');
     }
     this.route.update(on.pos, w.sea);
     const choir = placeById('choir');
@@ -418,22 +432,27 @@ export class Game {
     this.sound.play('lamp');
     const home = l.place === HOME,
       step = j.step;
-    this.freeze = home ? 9 : 7.5;
-    this.rig.scene = orbitShot(l.place.x, l.top + 1, l.place.z, home ? 58 : 34, home ? 14 : 9, this.rig.yaw + Math.PI, 58);
     this.hud.prompt();
     w.sea.setStep(step);
-    this.hud.banner(
-      home ? 'All seven burn' : `${j.lit} of 6 lamps burn`,
-      home ? 'The Mother Lamp' : l.place.name,
-      home
-        ? 'Far out, something enormous turns around.'
-        : `The sea climbs ${Math.round(TIDES[step] - TIDES[step - 1])} metres. Low ground is going under.`,
-      5.4,
-    );
+    if (home) {
+      this.finale = new Homecoming(this, l.top);
+      this.freeze = Infinity; // until the finale says so
+    } else {
+      this.freeze = 7.5;
+      this.rig.scene = orbitShot(l.place.x, l.top + 1, l.place.z, 34, 9, this.rig.yaw + Math.PI, 58);
+      this.hud.banner(
+        `${j.lit} of 6 lamps burn`,
+        l.place.name,
+        `The sea climbs ${Math.round(TIDES[step] - TIDES[step - 1])} metres. Low ground is going under.`,
+        5.4,
+      );
+    }
     this.after = () => {
       if (home) {
         this.rig.scene = orbitShot(l.place.x, l.top + 4, l.place.z, 130, 40, 1.15, 56);
-        this.hud.ledger(j, this.traveller, this.skiff, () => {
+        w.folk.waving = false;
+        this.hud.quiet();
+        this.hud.ledger(j, this.traveller, this.skiff, lastWord(j), () => {
           this.rig.scene = null;
           this.input.grab();
         });

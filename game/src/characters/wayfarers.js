@@ -152,6 +152,15 @@ export class Wayfarers {
     one.root.position.set(spot.x, groundHeight(spot.x, spot.z), spot.z);
     one.away = spot === one.camp;
   }
+  /** All of them side by side, waving. `spot(side)` gives [x, y, z] so many metres along the row; `bearing` is where they look. */
+  gather(spot, bearing) {
+    this.waving = true;
+    this.list.forEach((one, i) => {
+      const [x, , z] = spot((i - 2.5) * 1.75);
+      this.stand(one, { x, z });
+      one.turn = bearing;
+    });
+  }
   /** Whoever is close enough to talk to. */
   near(p) {
     return this.list.find((one) => one.root.position.distanceTo(p) < 3.6);
@@ -173,10 +182,15 @@ export class Wayfarers {
       if (one.away && journey.folk[one.id] && (far > 110 || level > at.y + 0.6)) this.stand(one, one.porch);
       one.root.visible = far < 420;
       if (!one.root.visible) continue;
-      if (far < 26) one.turn += wrapAngle(Math.atan2(pos.z - at.z, pos.x - at.x) - one.turn) * (1 - Math.exp(-4 * dt));
+      if (far < 26 && !this.waving) one.turn += wrapAngle(Math.atan2(pos.z - at.z, pos.x - at.x) - one.turn) * (1 - Math.exp(-4 * dt));
       one.root.rotation.y = -one.turn - Math.PI / 2;
       one.root.scale.y = 1 + Math.sin(time * 1.7 + at.x) * 0.008;
-      one.arm.rotation.x = ease(one.arm.rotation.x, far < 26 && far > 5 ? 0.75 + Math.sin(time * 5) * 0.28 : 0.1, 6, dt);
+      one.arm.rotation.x = ease(
+        one.arm.rotation.x,
+        this.waving || (far < 26 && far > 5) ? 0.75 + Math.sin(time * 5 + (this.waving ? at.x : 0)) * 0.28 : 0.1,
+        6,
+        dt,
+      );
     }
     return wet;
   }

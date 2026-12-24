@@ -260,7 +260,7 @@ export default async ({ page, open, snap }) => {
       walk(20, 894, 1.5);
       window.log.push(`at the Mother Lamp: ${g.deed()?.text}`);
       use();
-      wait(12);
+      wait(32);
       window.log.push(
         `done: ${g.journey.done}, ledger shown: ${!document.querySelector('#ledger').hidden}, kept ${g.journey.kept}, lost ${g.journey.lost}, sailed ${(g.skiff.sailed / 1000).toFixed(1)} km, stuck ${window.stucks ?? 0} times, ${(g.journey.time / 60).toFixed(1)} min`,
       );
