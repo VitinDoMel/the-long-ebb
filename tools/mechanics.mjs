@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|sound node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|sound node tools/drive.mjs tools/mechanics.mjs`.
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -179,6 +179,116 @@ export default async ({ page, open, snap }) => {
     });
     await snap('mech-vent');
   }
+  if (part === 'crab') {
+    // a box underfoot answers E before the bell of a crab walking by
+    const text = await page.evaluate(() => {
+      const g = longEbb.game,
+        box = g.world.keepsakes.list.find((k) => k.group.visible);
+      g.journey.crabMet = false;
+      g.traveller.riding = false;
+      g.traveller.pos.copy(box.pos);
+      g.world.crab.pos.set(box.pos.x + 9, box.pos.y, box.pos.z);
+      const near = g.deed().text;
+      g.traveller.pos.x += 5;
+      return `${near} / ${g.deed().text}`;
+    });
+    say('a box comes before the crab', text === "Open the box / Ring Old Tenement's bell", text);
+  }
+  if (part === 'bells') {
+    // at every tide: walk into the first bell and ring all seven with the keys a player has
+    for (let tide = 0; tide < 8; tide++) {
+      const r = await page.evaluate((tide) => {
+        const g = longEbb.game,
+          j = g.journey,
+          w = g.world,
+          t = g.traveller,
+          { list, stairs } = w.bells;
+        ['penny', 'marrow', 'stilt', 'tooth', 'candle', 'far'].slice(0, tide).forEach((id) => (j.places[id].lit = true));
+        j.done = tide === 7;
+        w.sea.setStep(tide, true);
+        run(0.1); // let the bells hear about the new tide
+        const had = j.lumens,
+          a = stairs[tide][0],
+          b = stairs[tide][1],
+          away = Math.atan2(a.z - b.z, a.x - b.x);
+        t.place(a.x + Math.cos(away) * 14, a.z + Math.sin(away) * 14);
+        const from = { y: t.pos.y, wet: w.sea.level > t.pos.y + 1 };
+        let best = 0,
+          tries = 0;
+        const attempt = () => {
+          tries++;
+          run(26, () => {
+            const rung = w.bells.rung,
+              next = list.slice(0, 7).find((_, i) => !rung.has(i));
+            best = Math.max(best, rung.size);
+            if (!next) return false;
+            toward(next.pos);
+            const far = Math.hypot(next.pos.x - t.pos.x, next.pos.z - t.pos.z);
+            hold(...(far > 1.5 ? ['KeyW', 'ShiftLeft'] : []));
+          });
+        };
+        attempt();
+        if (best < 7) attempt();
+        const once = j.lumens - had;
+        let top = 0;
+        run(1.2, () => void (top = Math.max(top, t.pos.y)));
+        // steer clear of the stair and come down
+        run(14, () => {
+          g.rig.yaw = away;
+          hold('KeyW', 'ShiftLeft');
+          return !(t.grounded || t.swimming);
+        });
+        const down = t.grounded || t.swimming;
+        return {
+          best,
+          tries,
+          once,
+          top: Math.round(top - from.y),
+          wet: from.wet,
+          down,
+          met: j.bellsMet,
+          peals: j.peals.length,
+          name: g.hud.last ?? '',
+        };
+      }, tide);
+      say(`tide ${tide}: a whole peal`, r.best === 7 && r.once === 3 && r.met && r.peals === tide + 1 && r.down, JSON.stringify(r));
+    }
+    const kept = await page.evaluate(() => {
+      const g = longEbb.game;
+      g.journey.save(() => g.extra());
+      const s = JSON.parse(Object.values(localStorage)[0]);
+      return {
+        peals: s.peals.length,
+        met: s.bellsMet,
+        old: (() => {
+          const { peals, bellsMet, ...old } = s;
+          g.fresh();
+          g.restore(old);
+          return Array.isArray(g.journey.peals);
+        })(),
+      };
+    });
+    say('peals are saved, and saves from before the bells still load', kept.peals === 8 && kept.met && kept.old, JSON.stringify(kept));
+    // after a lamp they cross the sky with the tide instead of jumping there
+    const move = await page.evaluate(() => {
+      const g = longEbb.game,
+        w = g.world,
+        b = w.bells.list[3];
+      w.sea.setStep(2, true);
+      run(0.1);
+      let fast = 0,
+        high = 0,
+        was = b.pos.clone();
+      w.sea.setStep(3);
+      run(27, () => {
+        fast = Math.max(fast, was.distanceTo(b.pos) * 60);
+        high = Math.max(high, b.pos.y);
+        was.copy(b.pos);
+      });
+      return { fast: Math.round(fast), high: Math.round(high), off: +b.pos.distanceTo(w.bells.stairs[3][3]).toFixed(1) };
+    });
+    say('they fly to the new shore with the tide', move.fast < 90 && move.high > 0 && move.off < 1, JSON.stringify(move));
+  }
   if (part === 'folk') {
     const r = await page.evaluate(() => {
       const g = longEbb.game,
@@ -298,6 +408,7 @@ export default async ({ page, open, snap }) => {
         'keep',
         'page',
         'lost',
+        'peal',
         'lamp',
         'home',
         'whale',
