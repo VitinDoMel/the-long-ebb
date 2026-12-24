@@ -5,7 +5,7 @@ import { clothMaterial } from './atmosphere.js';
 import { Scarf } from './scarf.js';
 import { ease } from './random.js';
 
-const COAT = '#1f7f86', COAT2 = '#176169', HAT = '#f0b23a', SKIN = '#c98a62', HAIR = '#5a2f2a', BOOT = '#6b3b33', PACK = '#f3e4c4', RED = '#e0432f';
+const COAT = '#1f7f86', COAT2 = '#176169', HAT = '#f0b23a', SKIN = '#c98a62', HAIR = '#5a2f2a', BOOT = '#6b3b33', PACK = '#7d5a48', RED = '#e0432f';
 
 const knot = new THREE.Vector3(), back = new THREE.Vector3();
 const part = (seed, work) => { const f = new Forge(seed); f.shade = 0.035; work(f); return f.group(); };
@@ -20,7 +20,7 @@ export class TravellerModel {
       f.tube('#d9a441', 0, 0.06, 0, 0.31, 0.3, 0.07, 9).box('#d9a441', 0, 0.1, -0.3, 0.1, 0.1, 0.04);
       for (let k = 0; k < 3; k++) f.ball('#f3e4c4', 0.07, 0.42 - k * 0.12, -0.25 - k * 0.016, 0.022, 0.022, 0.015, 0);
       // the pack: rolled sail, brass kettle, coil of rope
-      f.box(PACK, 0, 0.3, 0.33, 0.42, 0.5, 0.24).box('#d8c398', 0, 0.44, 0.33, 0.44, 0.1, 0.26).at(-0.32, 0.62, 0.33, 0, 0, -Math.PI / 2, () => f.tube(PACK, 0, 0, 0, 0.1, 0.1, 0.64, 8).tube(RED, 0, 0.1, 0, 0.106, 0.106, 0.07, 8).tube(RED, 0, 0.46, 0, 0.106, 0.106, 0.07, 8));
+      f.box(PACK, 0, 0.3, 0.33, 0.42, 0.5, 0.24).box('#5f4238', 0, 0.44, 0.33, 0.44, 0.1, 0.26).at(-0.32, 0.62, 0.33, 0, 0, -Math.PI / 2, () => f.tube('#33507a', 0, 0, 0, 0.1, 0.1, 0.64, 8).tube(HAT, 0, 0.1, 0, 0.106, 0.106, 0.05, 8).tube(HAT, 0, 0.48, 0, 0.106, 0.106, 0.05, 8));
       f.ring('#b98f62', 0.24, 0.22, 0.34, 0.12, 0.035, 0, Math.PI / 2, 0, Math.PI * 2, 10).ball('#d9a441', -0.27, 0.16, 0.34, 0.1, 0.09, 0.1, 1);
     }));
     // the head is drawn large, so she reads from far off

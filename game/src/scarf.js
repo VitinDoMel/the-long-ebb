@@ -11,7 +11,7 @@ export class Scarf {
     this.points = new Float32Array(KNOTS * ACROSS * 3);
     const g = new THREE.BufferGeometry(), index = [], inks = new Float32Array(KNOTS * ACROSS * 3);
     for (let i = 0; i < KNOTS; i++) for (let k = 0; k < ACROSS; k++) {
-      const o = i * ACROSS + k, ink = new THREE.Color(i === 15 || i === 17 ? '#f7e8c8' : i > 18 ? '#f0b23a' : '#de3f2c'); inks.set([ink.r, ink.g, ink.b], o * 3);
+      const o = i * ACROSS + k, ink = new THREE.Color(i > 17 ? '#f0b23a' : '#e23b28'); inks.set([ink.r, ink.g, ink.b], o * 3);
       if (i < KNOTS - 1 && k < ACROSS - 1) index.push(o, o + 1, o + ACROSS, o + 1, o + ACROSS + 1, o + ACROSS);
     }
     g.setAttribute('position', new THREE.BufferAttribute(this.points, 3)); g.setAttribute('color', new THREE.BufferAttribute(inks, 3)); g.setIndex(index);
@@ -22,9 +22,9 @@ export class Scarf {
     const k = this.knots, h = Math.min(dt, 0.033);
     if (k[0].p.distanceTo(neck) > 5) k.forEach((n, i) => { n.p.copy(neck).addScaledVector(back, 0.1 + i * 0.03).y -= i * LINK * 0.9; n.q.copy(n.p); });
     for (let i = 1; i < KNOTS; i++) {
-      const n = k[i], vx = (n.p.x - n.q.x) * 0.9, vy = (n.p.y - n.q.y) * 0.9, vz = (n.p.z - n.q.z) * 0.9, t = i / KNOTS, flap = Math.sin(time * 6.5 - i * 0.62) * (1.5 + t * 6);
+      const n = k[i], vx = (n.p.x - n.q.x) * 0.9, vy = (n.p.y - n.q.y) * 0.9, vz = (n.p.z - n.q.z) * 0.9, t = i / KNOTS, flap = Math.sin(time * 6.5 - i * 0.62) * (1.2 + t * 3.4);
       n.q.copy(n.p);
-      n.p.x += vx + (windX * 11 - windZ * flap) * h * h; n.p.z += vz + (windZ * 11 + windX * flap) * h * h; n.p.y += vy + (-10 + Math.sin(time * 4.6 - i * 0.5) * 5 * Math.min(1.4, Math.hypot(windX, windZ))) * h * h;
+      n.p.x += vx + (windX * 15 - windZ * flap) * h * h; n.p.z += vz + (windZ * 15 + windX * flap) * h * h; n.p.y += vy + (-10 + Math.sin(time * 4.6 - i * 0.5) * 5 * Math.min(1.4, Math.hypot(windX, windZ))) * h * h;
     }
     for (let pass = 0; pass < 7; pass++) {
       k[0].p.copy(neck);
@@ -42,7 +42,7 @@ export class Scarf {
     for (let i = 0; i < KNOTS; i++) {
       along.copy(k[Math.min(KNOTS - 1, i + 1)].p).sub(k[Math.max(0, i - 1)].p).normalize();
       side.set(-back.z, 0, back.x).multiplyScalar(0.75).addScaledVector(UP, 0.65); side.addScaledVector(along, -side.dot(along)).normalize(); face.crossVectors(along, side);
-      const t = i / (KNOTS - 1), wide = 0.075 + 0.085 * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5), deep = 0.05 - t * 0.018, twist = Math.sin(time * 2.2 - i * 0.33) * 0.35 * t;
+      const t = i / (KNOTS - 1), wide = 0.08 + 0.12 * Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.5), deep = 0.05 - t * 0.018, twist = Math.sin(time * 2.2 - i * 0.33) * 0.35 * t;
       for (let c = 0; c < ACROSS; c++) {
         const u = (c / (ACROSS - 1)) * 2 - 1, fold = Math.sin(u * 5.2 + i * 0.24 + Math.sin(time * 1.6 - i * 0.4) * 0.8) * deep + u * twist * wide;
         const a = u * wide * (1 - Math.abs(twist) * 0.3), o = (i * ACROSS + c) * 3, p = k[i].p;
