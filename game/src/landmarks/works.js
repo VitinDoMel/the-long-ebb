@@ -132,11 +132,16 @@ class Bells extends Work {
     sound.bell(this.bells[i].pitch, 0.16);
   }
   update(dt, { pos, sound }) {
-    for (const b of this.bells) {
+    const hers = this.near(pos);
+    this.time = (this.time ?? 0) + dt;
+    for (const [i, b] of this.bells.entries()) {
       b.swing = Math.max(0, b.swing - dt * 0.9);
-      b.bell.rotation.x = Math.sin(b.swing * 14) * b.swing * 0.5;
+      // the one within her reach stirs a little: that is the one she would strike
+      b.bell.rotation.x = Math.sin(b.swing * 14) * b.swing * 0.5 + (i === hers ? Math.sin(this.time * 5) * 0.09 : 0);
       b.glow.visible = b.swing > 0.25;
     }
+    // what has been given back rightly stays alight, till a wrong one puts it all out
+    for (const i of this.tune.slice(0, this.heard)) this.bells[i].glow.visible = true;
     const near = pos.distanceTo(this.spot(0, 0)) < this.l.rim + 3;
     if (this.struck !== undefined) {
       const i = this.struck;
@@ -145,7 +150,7 @@ class Bells extends Work {
       this.clock = -4;
       if (i === this.tune[this.heard]) this.heard++;
       else {
-        if (this.heard) sound.play('bump');
+        sound.play('bump');
         this.heard = i === this.tune[0] ? 1 : 0;
         this.clock = -1.4;
       }
@@ -253,9 +258,10 @@ class Mirrors extends Work {
         f
           .box('#dff4f2', 0, 0, 0, 0.1, 0.8, 0.8)
           .ring(BRASS, 0, 0, 0, 0.5, 0.07, 0, Math.PI / 2, 0, TAU, 14)
-          .beam(RED, [0.05, 0, 0], [0.75, 0, 0], 0.045),
+          .beam(RED, [0.05, 0, 0], [0.75, 0, 0], 0.045)
+          .on('glow', () => f.ring('#ffe9a8', 0, 0, 0, 0.52, 0.09, 0, Math.PI / 2, 0, TAU, 14)),
       );
-      return { at, plate, step: [2, 4, 3][i], turned: 0 };
+      return { at, plate, rim: plate.children.at(-1), step: [2, 4, 3][i], turned: 0 };
     });
     this.mirrors.forEach((m, i) => {
       const to = this.mirrors[i + 1]?.at ?? this.eye;
@@ -295,8 +301,9 @@ class Mirrors extends Work {
     m.lookAt(to);
     m.scale.set(wide, wide, from.distanceTo(to));
   }
-  update(dt, { lit }) {
+  update(dt, { lit, sound }) {
     for (const r of this.rays) r.visible = false;
+    for (const m of this.mirrors) m.rim.visible = false;
     let done = 0,
       turning = false;
     for (const m of this.mirrors) {
@@ -310,6 +317,7 @@ class Mirrors extends Work {
       far = source ?? air.uSunDir.value.clone().multiplyScalar(600).add(m.at);
     this.shine(3, m.at, far, 0.07);
     for (let k = 0; m && k < 3; k++) {
+      m.rim.visible = true; // the ray has found it
       const a = m.turned,
         from = m.at;
       let reach = 60,
@@ -332,7 +340,10 @@ class Mirrors extends Work {
       m = next;
       if (next === this.mirrors[k + 1]) done = Math.max(done, (k + 1) / 3);
     }
-    this.done = done;
+    if (!turning) {
+      if (done > this.done && done < 1) sound.play('sight');
+      this.done = done;
+    }
     return done >= 1 && !turning;
   }
 }
@@ -342,7 +353,7 @@ class Wicks extends Work {
   constructor(l) {
     super(l);
     this.nudge = 'Three paper lanterns on one string, going down and away. Nobody could reach them on foot.';
-    this.caught = 0;
+    this.caught = this.clock = 0;
     // it falls as a glide falls: a run off the gallery with nothing wasted passes through all three
     const path = [
       [0, 25, -2.8],
@@ -370,7 +381,7 @@ class Wicks extends Work {
           ),
         );
       flame.visible = false;
-      return { at: this.spot(turn, r, up), dull, flame, lit: false };
+      return { at: this.spot(turn, r, up), dull, flame, lit: false, far: 99, sway: 0 };
     });
     this.part(546, [0, 0, 0], (f) => {
       let last = this.local(0, l.rim - 0.2, 1.1);
@@ -391,13 +402,27 @@ class Wicks extends Work {
     });
   }
   update(dt, { pos, traveller, sound, trails }) {
-    for (const w of this.lanterns)
-      if (!w.lit && Math.hypot(pos.x - w.at.x, (pos.y + 1 - w.at.y) * 0.65, pos.z - w.at.z) < 5.4 && !traveller.riding) {
+    this.clock += dt;
+    for (const w of this.lanterns) {
+      const far = Math.hypot(pos.x - w.at.x, (pos.y + 1 - w.at.y) * 0.65, pos.z - w.at.z);
+      // it quivers and all but catches as she glides nearer, and is left swinging when she misses it
+      const drawn = traveller.grounded || w.lit ? 0 : clamp((20 - far) / 13, 0, 1);
+      if (drawn && far > w.far && w.far < 13 && w.sway === 0) {
+        w.sway = 1;
+        sound.play('cloak');
+      }
+      w.far = far;
+      w.sway = Math.max(0, w.sway - dt * 0.35);
+      w.dull.rotation.z = Math.sin(this.clock * 9) * drawn * 0.07 + Math.sin(w.sway * 22) * w.sway * 0.3;
+      w.flame.rotation.z = w.dull.rotation.z;
+      w.flame.visible = w.lit || Math.sin(this.clock * 13) > 1 - drawn * 1.2;
+      if (!w.lit && far < 5.4 && !traveller.riding) {
         w.lit = w.flame.visible = true;
         this.caught++;
         sound.play('sight');
         trails.burst(w.at.x, w.at.y, w.at.z, 12, 4, 0.7, 1);
       }
+    }
     this.done = this.caught / 3;
     return this.caught === 3;
   }
@@ -422,12 +447,18 @@ class Scale extends Work {
         const b = (k / 3) * TAU;
         f.beam(IRON, [Math.cos(b) * 2.6, 0, Math.sin(b) * 2.6], [0, 7, 0], 0.05, 0.05, 4);
       }
-      f.beam(IRON, [0, 7, 0], [0, -down + 1.6, 0], 0.07, 0.07, 4);
-      f.beam(RED, [0, -down + 1.6, 0], [-Math.cos(a) * (r - 2.2), -down + 3.2, -Math.sin(a) * (r - 2.2)], 0.16);
+      // a cup for every weight it wants, high enough to be seen from afar
+      for (let k = 0; k < 3; k++) f.tube(BRASS, ...this.cup(k), 0.18, 0.42, 0.36, 8);
+    });
+    // beam and chain, stirring in the wind: from the gallery one sees and hears that something hangs below
+    this.yard = this.part(553, [0, 0, 0], (f) => {
+      f.beam(IRON, [x, down + 7, z], [x, 1.6, z], 0.07, 0.07, 4);
+      for (let k = 0; k < 9; k++) f.ball(BRASS, x, 1.2 - k * 1.5, z, 0.17);
+      f.beam(RED, [x, 1.6, z], [Math.cos(a) * 2.2, 3.2, Math.sin(a) * 2.2], 0.16);
     });
     this.lights = [0, 1, 2].map((k) => {
-      const b = (k / 3) * TAU + 0.5,
-        g = this.part(551, [x + Math.cos(b) * 2.75, down + 0.35, z + Math.sin(b) * 2.75], (f) => f.on('glow', () => f.ball('#ffcf7a', 0, 0, 0, 0.3)));
+      const [cx, cy, cz] = this.cup(k),
+        g = this.part(551, [x + cx, down + cy + 0.55, z + cz], (f) => f.on('glow', () => f.ball('#ffcf7a', 0, 0, 0, 0.42)));
       g.visible = false;
       return g;
     });
@@ -435,15 +466,38 @@ class Scale extends Work {
       s = Math.sin(a) * (l.R + 3.1);
     this.cage = this.part(552, [c, down + 1, s], (f) => f.tube(BRASS, 0, -0.8, 0, 0.7, 0.7, 1.6, 8).tube(IRON, 0, 0.8, 0, 0.75, 0.1, 0.6, 8));
     this.low = down + 1;
+    this.clock = this.stir = this.pawl = 0;
   }
-  update(dt, { sound }) {
+  /** Where the k-th cup sits on its leg of the pan. */
+  cup(k) {
+    const b = (k / 3) * TAU;
+    return [Math.cos(b) * 1.75, 2.3, Math.sin(b) * 1.75];
+  }
+  update(dt, { pos, sound }) {
     let on = 0;
     for (const b of this.loose.near(this.pan.x, this.pan.z)) if (b.wide > 0.8 && level(b.pos, this.pan) < 2.6) on++;
     on = Math.min(3, on);
-    this.lights.forEach((g, k) => (g.visible = k < on));
-    if (on !== this.on) sound.knock(0.6);
+    // her own weight tells: the cage lifts a little and the next cup flickers, but only as long as she stands there
+    const her = on < 3 && level(pos, this.pan) < 2.4 && Math.abs(pos.y - this.pan.y) < 1.2;
+    this.clock += dt;
+    this.lights.forEach((g, k) => (g.visible = k < on || (her && k === on && Math.sin(this.clock * 9) > 0)));
+    if (on !== this.on || her !== this.her) sound.knock(on !== this.on ? 0.6 : 0.4);
     this.on = on;
-    this.cage.position.y = ease(this.cage.position.y, this.low + (-this.low * on) / 3, 0.9, dt);
+    this.her = her;
+    const was = this.cage.position.y;
+    this.cage.position.y = ease(was, this.low + (-this.low * on) / 3 + (her ? 2.2 : 0), 0.9, dt);
+    // the chain clicks over its wheel as the cage climbs
+    this.pawl += Math.abs(this.cage.position.y - was);
+    if (this.pawl > 0.7) {
+      this.pawl = 0;
+      sound.knock(0.12);
+    }
+    this.stir = Math.max(0, this.stir - dt / 3);
+    if (this.clock % 6 < dt) {
+      this.stir = 1;
+      if (Math.abs(pos.y - this.l.top) < 4 && level(pos, this.l.place) < this.l.rim + 3) sound.knock(0.3);
+    }
+    this.yard.rotation.y = Math.sin(this.clock * 3.1) * this.stir * 0.02;
     this.done = on / 3;
     return on === 3 && this.cage.position.y > -4;
   }
