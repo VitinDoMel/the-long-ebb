@@ -402,7 +402,8 @@ export default async ({ page, open, snap }) => {
           r.down = t.pos.y < goal.top - 5;
           run(0.3);
           tap('KeyR');
-          run(3.5);
+          run(0.1);
+          run(40, () => !!(g.calling || g.whistled));
           r.steps = +run(12, () => {
             toward(g.skiff.pos);
             hold('KeyW');
@@ -1024,20 +1025,21 @@ export default async ({ page, open, snap }) => {
     say('nothing unseen stops her', r.stops > 100 && !r.unseen.length, `${r.stops} stops on ${r.walked} steps ${r.unseen.slice(0, 8).join(' | ')}`);
   }
   if (part === 'seen') {
-    // the whole climb of every tower with the eye wherever a player may hold it: how much of her is left in the picture
-    // (or, with the eye at her shoulder, that she fills a good part of it)
-    const r = await page.evaluate(async () => {
+    // up every stair and out on to the gallery, looking ahead, aside, level and down: how much of her is in the picture, whether
+    // anything drawn comes between, and whether the eye ever jumps
+    const r = await page.evaluate(async (only) => {
       const T = await import('three'),
+        { Sight } = await import(new URL('./src/play/shapes.js', location.href)),
         g = longEbb.game,
         t = g.traveller,
         { renderer } = longEbb,
-        W = 240,
-        H = 135,
+        W = 192,
+        H = 108,
         shot = new T.WebGLRenderTarget(W, H),
         px = new Uint8Array(W * H * 4),
         pink = new T.MeshBasicMaterial({ color: '#ff00ff', side: T.DoubleSide }),
+        sight = new Sight(),
         mine = [],
-        others = [],
         out = [];
       t.model.root.traverse((m) => m.isMesh && mine.push([m, m.material]));
       const count = () => {
@@ -1049,51 +1051,87 @@ export default async ({ page, open, snap }) => {
         for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] < 60 && px[i + 2] > 200) n++;
         return n;
       };
-      for (const l of g.world.lighthouses.list.filter((q) => q.place.gate)) {
+      g.skiff.place(900, 900, 0);
+      for (const l of g.world.lighthouses.list.filter((q) => q.place.gate && (!only || only.includes(q.place.id)))) {
         const p = l.place,
-          o = { id: p.id, looks: 0, hidden: [], least: 1 };
-        const rise = l.top - l.y,
-          last = l.stairAngle + (rise / 6.4) * Math.PI * 2;
-        for (const up of [1, 3, 5, rise - 7, rise - 5, rise - 4, rise - 3, rise - 2.2, rise - 1.5, rise - 0.8, rise - 0.1])
-          for (const turn of [0, 0.7, -0.7])
-            for (const pitch of [0.16, 0.5]) {
-              const a = last - ((rise - up) / 6.4) * Math.PI * 2;
-              t.riding = false;
-              t.place(p.x + Math.cos(a) * (l.R + 1.2), p.z + Math.sin(a) * (l.R + 1.2));
-              t.pos.y = l.y + up;
-              g.rig.reach = undefined;
-              g.rig.focus.set(t.pos.x, t.pos.y + 1.55, t.pos.z);
-              run(0.5, () => {
-                g.rig.yaw = a + Math.PI / 2 + turn;
-                g.rig.pitch = pitch;
-              });
+          o = { id: p.id, looks: 0, least: 1, hidden: [], walled: 0, frames: 0, jolt: 0, near: 9, leaps: [] },
+          rise = l.top - l.y,
+          around = l.R + 1.2;
+        for (const turn of [0, 0.7, -0.7])
+          for (const pitch of [0.16, 0.5]) {
+            t.riding = false;
+            g.rig.reach = undefined;
+            if (p.id === 'stilt') g.world.works.get(p.id).angle = null; // the last climb pushed the beam to the head of the stair
+            const last = new T.Vector3();
+            let was = null;
+            const begin = Math.max(1, rise - 14);
+            for (let f = 0, up = begin; f < 900; f++) {
+              // as she climbs: 5 m along the tread in a second, 6.4 m up to each turn
+              const step = (5.2 / 60 / around) * (6.4 / (Math.PI * 2));
+              up += step;
+              const a = l.stairAngle + (up / 6.4) * Math.PI * 2;
+              if (up > rise + 0.4) break;
+              t.pos.set(p.x + Math.cos(a) * around, l.y + Math.min(up, rise) + 0.02, p.z + Math.sin(a) * around);
+              if (f === 0) g.rig.focus.set(t.pos.x, t.pos.y + 1.55, t.pos.z);
+              t.vel.set(0, 0, 0);
+              t.grounded = true;
+              g.rig.yaw = a + Math.PI / 2 + turn;
+              g.rig.pitch = pitch;
+              longEbb.advance(1 / 60);
+              const eye = g.camera.position,
+                rel = eye.clone().sub(g.rig.focus);
+              if (f > 30) {
+                // seen from her, turning with the stair
+                rel.applyAxisAngle(new T.Vector3(0, 1, 0), a);
+                const leap = was ? rel.distanceTo(was) : 0;
+                if (leap > 0.3)
+                  o.leaps.push(`${(rise - up).toFixed(2)} below, turn ${turn}, pitch ${pitch}: ${leap.toFixed(2)} to ${g.rig.reach.toFixed(1)} m`);
+                o.jolt = Math.max(o.jolt, leap);
+                was = rel;
+                o.near = Math.min(o.near, eye.distanceTo(g.rig.focus));
+                sight.gather(g.rig.focus, 8);
+                o.frames++;
+                const chest = g.rig.focus,
+                  w = eye.clone().sub(chest);
+                if (sight.open(chest, w.x, w.y, w.z) < 1) o.walled++;
+              }
+              last.copy(eye);
+              if (f < 30 || f % 8) continue;
               for (const [m] of mine) m.material = pink;
-              const seen = count();
-              others.length = 0;
+              const seen = count(),
+                others = [];
               g.world.scene.traverse((m) => {
                 if (m.isMesh && m.visible && !mine.some(([q]) => q === m)) others.push(m);
               });
               for (const m of others) m.visible = false;
               const whole = count();
               for (const m of others) m.visible = true;
-              for (const [m, was] of mine) m.material = was;
-              if (whole < 30) continue;
+              for (const [m, keep] of mine) m.material = keep;
               o.looks++;
-              const part = seen / whole;
+              const part = whole ? seen / whole : 0;
               o.least = Math.min(o.least, +part.toFixed(2));
-              if (part < 0.6 && seen < W * H * 0.05)
+              if (part < 0.5 && seen < W * H * 0.05)
                 o.hidden.push(`${(rise - up).toFixed(1)} below, turn ${turn}, pitch ${pitch}: ${part.toFixed(2)}`);
             }
+          }
+        o.jolt = +o.jolt.toFixed(2);
+        o.near = +o.near.toFixed(1);
         out.push(o);
       }
       return out;
-    });
-    for (const o of r)
+    }, process.env.ONLY?.split(','));
+    for (const o of r) {
       say(
         `she is in sight all the way up ${o.id}`,
-        o.looks > 50 && !o.hidden.length,
-        `${o.looks} looks, least ${o.least} ${o.hidden.slice(0, 5).join(' | ')}`,
+        o.looks > 200 && !o.hidden.length,
+        `${o.looks} looks, least ${o.least}, eye as near as ${o.near} m; ${o.hidden.length} hidden ${o.hidden.slice(0, 6).join(' | ')}`,
       );
+      say(
+        `nothing between, and no jolt, up ${o.id}`,
+        o.walled < o.frames * 0.004 && o.jolt < 0.3,
+        `${o.walled} of ${o.frames} frames with something between, ${o.jolt} m at most in one frame; ${o.leaps.length} leaps ${o.leaps.slice(0, 8).join(' | ')}`,
+      );
+    }
   }
   if (part === 'whistle') {
     // from inside, behind and on top of everything, on dry floor and at the fifth tide: no part of the way may lie in a wall

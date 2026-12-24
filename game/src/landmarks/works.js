@@ -59,7 +59,7 @@ class Winding extends Work {
   constructor(l) {
     super(l);
     this.nudge = 'The weight has run down to the floor. The striped wheel by the rail must lift it: hold E.';
-    const at = [-1.45, l.R + 2.5],
+    const at = [-1.2, l.R + 2.5],
       [x, , z] = this.local(...at);
     this.at = this.spot(...at);
     this.build(501, (f) => {
@@ -99,7 +99,7 @@ class Bells extends Work {
     this.tune = [1, 3, 0, 2];
     this.heard = 0; // how much of the tune has been given back
     this.clock = 0;
-    this.bells = [-1.35, -0.45, 0.45, 1.35].map((turn, i) => {
+    this.bells = [-1.2, -0.4, 0.4, 1.2].map((turn, i) => {
       const s = 1 - i * 0.16,
         r = l.R + 2.3,
         [x, , z] = this.local(turn, r);
@@ -173,12 +173,11 @@ class WindWheel extends Work {
       f.beam(IRON, [0, 4.6, 0], [0, 7.2, 0], 0.2);
       f.beam(IRON, [-1.6, 7.2, 0], [2.6, 7.2, 0], 0.16);
       f.on('double', () => f.quad(RED, [-1.5, 6.6, 0], [-3.6, 6.1, 0], [-3.6, 8.3, 0], [-1.5, 7.8, 0]));
-      // the tiller runs right through, a handle on either side
-      for (const s of [-1, 1])
-        f.beam(WOOD, [0, 5, 0], [s * 3.1, 4.8, 0], 0.12)
-          .beam(WOOD, [s * 3.1, 4.8, 0], [s * 3.6, 1.15, 0], 0.11)
-          .beam(RED, [s * 3.5, 1.15, 0], [s * (l.rim - 0.5), 1.15, 0], 0.13)
-          .ball(BRASS, s * (l.rim - 0.5), 1.15, 0, 0.2);
+      // the tiller hangs over the boards, never over the stair
+      f.beam(WOOD, [0, 5, 0], [3.1, 4.8, 0], 0.12)
+        .beam(WOOD, [3.1, 4.8, 0], [3.6, 1.15, 0], 0.11)
+        .beam(RED, [3.5, 1.15, 0], [l.rim - 0.5, 1.15, 0], 0.13)
+        .ball(BRASS, l.rim - 0.5, 1.15, 0, 0.2);
     });
     this.wheel = new THREE.Group();
     const f = new Forge(521);
@@ -202,22 +201,23 @@ class WindWheel extends Work {
   }
   update(dt, { pos, wind, sound }) {
     const { place, top, rim } = this.l;
-    this.angle ??= wind.angle + Math.PI / 2;
+    // it was left well off the wind, with the beam over the far boards and not across the head of the stair
+    this.angle ??= [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].map((d) => this.back + d).find((a) => Math.abs(Math.sin(a - wind.angle)) > 0.7);
     // a shoulder against the beam
     const dx = pos.x - place.x,
       dz = pos.z - place.z,
       r = Math.hypot(dx, dz);
     if (Math.abs(pos.y - top) < 0.8 && r > 2.6 && r < rim + 0.4) {
-      const her = Math.atan2(dz, dx);
-      for (const side of [0, Math.PI]) {
-        const off = wrapAngle(her - this.angle - side),
-          need = 0.55 / r;
-        if (Math.abs(off) >= need) continue;
-        const give = Math.sign(off || 1) * Math.min(need - Math.abs(off), dt * 1.1);
-        this.angle = wrapAngle(this.angle - give);
+      const her = Math.atan2(dz, dx),
+        off = wrapAngle(her - this.angle),
+        need = 0.55 / r;
+      if (Math.abs(off) < need) {
+        const give = Math.sign(off || 1) * Math.min(need - Math.abs(off), dt * 1.1),
+          edge = Math.PI - this.l.open.half - 0.12;
+        this.angle = this.back + clamp(wrapAngle(this.angle - give - this.back), -edge, edge);
         if (Math.random() < dt * 5) sound.knock(0.08);
         // what the beam does not yield, she does
-        const back = wrapAngle(her - this.angle - side),
+        const back = wrapAngle(her - this.angle),
           left = need - Math.abs(back);
         if (left > 0) {
           const a = her + Math.sign(back || 1) * left;

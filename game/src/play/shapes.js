@@ -161,3 +161,65 @@ function meet(x, z, y0, y1, standing) {
 export const ceilingAt = (x, z, low, high) => meet(x, z, low, high, false);
 /** The top of whatever a foot would find between two heights. */
 export const topAt = (x, z, high, low) => meet(x, z, high, low, true);
+
+const THIN = 0.22, // railings, ropes and stalks: one sees past them
+  SMALL = 1.6; // and past anything no bigger than this
+/** What stands in the way of the eye: the faces drawn round a point, gathered once and kept while it stays about. */
+export class Sight {
+  constructor() {
+    this.at = new THREE.Vector3(1e9, 0, 0);
+    this.reach = 0;
+    this.faces = [];
+  }
+  gather(p, reach) {
+    if (reach <= this.reach && p.distanceTo(this.at) < 1.5) return;
+    this.at.copy(p);
+    this.reach = reach;
+    const far = reach + 1.5,
+      found = new Set(big);
+    for (let u = Math.floor((p.x - far) / YARD); u <= Math.floor((p.x + far) / YARD); u++)
+      for (let v = Math.floor((p.z - far) / YARD); v <= Math.floor((p.z + far) / YARD); v++)
+        for (const one of yards.get(key(u, v)) ?? []) if (one.r > SMALL) found.add(one);
+    this.faces = [];
+    for (const one of found) {
+      if (Math.hypot(one.x - p.x, one.z - p.z) > one.r + far) continue;
+      from.copy(p).applyMatrix4(one.inv);
+      const r = far / one.s;
+      for (const i of one.shape.near(from.x, from.z, r)) {
+        one.shape.load(i);
+        if (Math.min(a.y, b.y, c.y) > from.y + r || Math.max(a.y, b.y, c.y) < from.y - r) continue;
+        if (Math.min(a.x, b.x, c.x) > from.x + r || Math.max(a.x, b.x, c.x) < from.x - r) continue;
+        if (Math.min(a.z, b.z, c.z) > from.z + r || Math.max(a.z, b.z, c.z) < from.z - r) continue;
+        const wide = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+        if ((2 * face.getArea() * one.s) / wide < THIN) continue;
+        for (const q of [a, b, c]) q.applyMatrix4(one.m);
+        this.faces.push([a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z, c.x - a.x, c.y - a.y, c.z - a.z]);
+      }
+    }
+  }
+  /** How much of the way from o along (x, y, z) is open, 0 to 1. */
+  open(o, x, y, z) {
+    let best = 1;
+    for (const f of this.faces) {
+      // Moeller and Trumbore, from either side
+      const px = y * f[8] - z * f[7],
+        py = z * f[6] - x * f[8],
+        pz = x * f[7] - y * f[6],
+        det = f[3] * px + f[4] * py + f[5] * pz;
+      if (Math.abs(det) < 1e-7) continue;
+      const tx = o.x - f[0],
+        ty = o.y - f[1],
+        tz = o.z - f[2],
+        u = (tx * px + ty * py + tz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const qx = ty * f[5] - tz * f[4],
+        qy = tz * f[3] - tx * f[5],
+        qz = tx * f[4] - ty * f[3],
+        v = (x * qx + y * qy + z * qz) / det;
+      if (v < 0 || u + v > 1) continue;
+      const t = (f[6] * qx + f[7] * qy + f[8] * qz) / det;
+      if (t > 0 && t < best) best = t;
+    }
+    return best;
+  }
+}

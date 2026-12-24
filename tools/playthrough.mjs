@@ -177,7 +177,7 @@ export default async ({ page, open, snap }) => {
     };
     window.box = (id) => {
       const k = g.world.keepsakes.list.find((q) => q.place.id === id);
-      if (!board()) return note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}`);
+      if (!board()) return note(`could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}, E would: ${g.deed()?.text}, adrift ${g.skiff.adrift}`);
       if (k.place.up) sailTo({ x: window.gang[0][0], z: window.gang[0][1], name: 'gangway', id: 'mark', kind: 'mark' }, 7);
       else sailTo(k.place, 34);
       ashore();

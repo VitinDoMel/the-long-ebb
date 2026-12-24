@@ -53,13 +53,15 @@ export const solveWorks = () => {
         r = work.l.R + 2,
         wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
         off = () => wrap(2 * (g.world.wind.angle - work.angle)) / 2, // either face of the wheel will do
-        beam = () => [0, Math.PI].map((s) => wrap(work.angle + s - work.back)).sort((a, b) => Math.abs(a) - Math.abs(b))[0],
+        beam = () => wrap(work.angle - work.back),
         her = () => wrap(Math.atan2(t.pos.z - place.z, t.pos.x - place.x) - work.back),
         go = (way) => {
           const a = her() + work.back + way * 0.35;
           toward({ x: place.x + Math.cos(a) * r, z: place.z + Math.sin(a) * r });
         };
-      const way = beam() < 0.4 ? 1 : -1;
+      // the shorter way round that the boards allow
+      const goal = [0, Math.PI].map((f) => wrap(g.world.wind.angle + f - work.back)).sort((a, b) => Math.abs(a) - Math.abs(b))[0],
+        way = goal > beam() ? 1 : -1;
       // the far side of the beam is a jump away
       if ((beam() - her()) * way < 0) {
         hold('KeyW');

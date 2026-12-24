@@ -11,10 +11,10 @@ export class Input {
     this.click = false;
     this.locked = false;
     this.drag = false;
-    this.free = 0; // when Esc let the mouse go without a pause: it still looks around, and the next key takes it back
+    this.wanted = false; // the game wants the mouse, whether or not the browser has given it yet; until then it turns the view all the same
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      if (this.free && performance.now() - this.free > 1400) this.grab(); // browsers refuse any sooner
+      this.askAgain();
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       this.held.add(e.code);
       this.fresh.add(e.code);
@@ -26,12 +26,15 @@ export class Input {
       this.drag = false;
     });
     addEventListener('mousemove', (e) => {
-      if (this.locked || this.drag || this.free) {
+      if (this.locked || this.drag || this.wanted) {
+        // the first report after the mouse is taken or let go tells of the jump, not of the hand
+        if (this.skip) return void (this.skip = false);
         this.dx += e.movementX;
         this.dy += e.movementY;
       }
     });
     surface.addEventListener('mousedown', (e) => {
+      this.askAgain();
       if (e.button === 2) this.aim = true;
       if (e.button === 0) {
         this.click = true;
@@ -52,18 +55,36 @@ export class Input {
     );
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === surface;
-      if (this.locked) this.free = 0;
+      this.skip = true;
     });
   }
   grab() {
-    try {
-      const p = this.surface.requestPointerLock?.();
-      p?.catch?.(() => {});
-    } catch {
-      /* the drag-look fallback still works */
-    }
+    this.wanted = true;
+    this.askAgain();
+  }
+  /** For a second or so after Esc browsers say no, and they always want a key or a click first: keep asking while one is recent. */
+  askAgain() {
+    if (!this.wanted || this.locked || this.asking) return;
+    this.asking = true;
+    let tries = 0;
+    const again = () => {
+        if (this.wanted && !this.locked && ++tries < 12) setTimeout(ask, 200);
+        else this.asking = false;
+      },
+      ask = () => {
+        if (!this.wanted || this.locked) return void (this.asking = false);
+        try {
+          const p = this.surface.requestPointerLock?.();
+          if (p?.then) p.then(() => (this.asking = false), again);
+          else again();
+        } catch {
+          this.asking = false; // no such thing here: the mouse goes on turning the view as it is
+        }
+      };
+    ask();
   }
   release() {
+    this.wanted = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
   axis(neg, pos) {

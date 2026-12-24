@@ -150,7 +150,6 @@ function setPause(on) {
     menu.open($('#pause'), { paused: true, saved: true });
   } else {
     menu.close();
-    input.free = performance.now(); // if the browser will not give the mouse back yet, it looks around all the same
     input.grab();
     if (settings.full) fullScreen(true);
     sound.start();
@@ -163,7 +162,7 @@ surface.addEventListener('mousedown', () => {
 /** Esc, or the mouse taken away: a conversation ends, and otherwise the game is becalmed. */
 function escape() {
   if (game.mode !== 'play' || paused) return;
-  if (game.putAway()) input.free = performance.now();
+  if (game.putAway()) input.wanted = true;
   else if (!chartOpen && $('#ledger').hidden && !shot) setPause(true);
 }
 document.addEventListener('pointerlockchange', () => document.pointerLockElement || escape());

@@ -27,7 +27,7 @@ export function hudView(game) {
   return {
     journey,
     pos: traveller.pos,
-    yaw: rig.yaw,
+    yaw: rig.facing ?? rig.yaw,
     wind: world.wind,
     route,
     sea: world.sea,

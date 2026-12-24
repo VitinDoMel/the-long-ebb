@@ -125,6 +125,84 @@ export default async ({ page, open, snap }) => {
     return { first, after, led };
   });
   say('Explore leads to the first lamp only, Guided to the next', lit.first === 'penny' && lit.after === null && lit.led, JSON.stringify(lit));
+  // the mouse, given and refused by a stand-in that follows Chrome's rules: not within 1.3 s of Esc, and only after a key or a click
+  await read(() => {
+    const m = (window.mouse = { held: null, left: -1e9, asked: 0, refused: 0, hand: performance.now() });
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => m.held });
+    const tell = () => document.dispatchEvent(new Event('pointerlockchange'));
+    for (const e of ['keydown', 'mousedown']) addEventListener(e, (k) => k.code !== 'Escape' && (m.hand = performance.now()), true);
+    Element.prototype.requestPointerLock = function () {
+      m.asked++;
+      const now = performance.now();
+      if (now - m.left < 1300 || now - m.hand > 4900) {
+        m.refused++;
+        return Promise.reject(new DOMException('refused', 'SecurityError'));
+      }
+      m.held = this;
+      setTimeout(tell);
+      return Promise.resolve();
+    };
+    document.exitPointerLock = () => {
+      m.held = null;
+      setTimeout(tell);
+    };
+    m.esc = () => {
+      m.left = performance.now();
+      m.hand = -1e9;
+      m.held = null;
+      tell();
+    };
+  });
+  const mouse = () =>
+    read(() => ({ held: Boolean(mouse.held), asked: mouse.asked, refused: mouse.refused, paused: !document.querySelector('#pause').hidden }));
+  await page.mouse.click(640, 200);
+  await page.waitForTimeout(100);
+  say('a click takes the mouse', (await mouse()).held);
+  await read(() => mouse.esc());
+  await page.waitForTimeout(100);
+  const stopped = await mouse();
+  await page.click('#resume');
+  await page.waitForTimeout(500);
+  const early = await mouse();
+  await page.waitForTimeout(1500);
+  const late = await mouse();
+  say(
+    'Sail on by click: refused at first, held by itself soon after, never paused again',
+    stopped.paused && !early.held && early.refused > 0 && !early.paused && late.held && !late.paused,
+    JSON.stringify([early, late]),
+  );
+  await read(() => mouse.esc());
+  await page.waitForTimeout(400);
+  await press('Escape');
+  await page.waitForTimeout(2800);
+  const loose = await mouse(),
+    yaw = () => read(() => longEbb.game.rig.yaw);
+  await page.mouse.move(700, 300);
+  const y0 = await yaw();
+  await page.mouse.move(760, 300);
+  await page.waitForTimeout(80);
+  const y1 = await yaw();
+  say(
+    'Sail on by Esc: the loose mouse already turns the view',
+    !loose.held && !loose.paused && Math.abs(y1 - y0) > 0.05,
+    `${JSON.stringify(loose)} ${(y1 - y0).toFixed(2)}`,
+  );
+  await page.keyboard.down('w');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('w');
+  const y2 = await yaw();
+  say(
+    'and the first step takes it, without a jump',
+    (await mouse()).held && !(await mouse()).paused && Math.abs(y2 - y1) < 0.01,
+    JSON.stringify(await mouse()),
+  );
+  await read(() => {
+    delete document.pointerLockElement;
+    delete document.exitPointerLock;
+    Element.prototype.requestPointerLock = () => Promise.resolve();
+    document.dispatchEvent(new Event('pointerlockchange'));
+  });
+  if (await page.isVisible('#pause')) await page.click('#resume');
   // becalmed: the same menu
   await page.waitForTimeout(300);
   await press('Escape');
