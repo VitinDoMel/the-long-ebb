@@ -8,9 +8,11 @@ import { Sound } from './view/sound.js';
 import { orbitShot } from './view/camera-rig.js';
 import { stageShot } from './shots.js';
 import { Post } from './view/post.js';
+import { Quality } from './view/quality.js';
 
 const $ = (s) => document.querySelector(s),
-  shot = new URLSearchParams(location.search).get('shot');
+  query = new URLSearchParams(location.search), // ?quality=0..4 starts on that step
+  shot = query.get('shot');
 const surface = $('#world'),
   renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -22,15 +24,14 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.12, 7500),
   hud = new Hud(),
   sound = new Sound(),
   game = new Game(camera, input, hud, sound);
-let quality = 1,
-  slow = 0,
+let quality = null, // measured once the world is up
   last = performance.now(),
   chartOpen = false,
   paused = false,
   miniClock = 0;
 
 function resize() {
-  const r = Math.min(devicePixelRatio, 2) * quality,
+  const r = Math.min(devicePixelRatio, 2) * (quality?.scale ?? 1),
     w = innerWidth,
     h = innerHeight;
   renderer.setPixelRatio(r);
@@ -112,6 +113,7 @@ function advance(dt) {
   input.endFrame();
 }
 function present(dt) {
+  quality.beforeFrame();
   if (!chartOpen) post.render(game.world.scene, camera, game.aiming ? 1 : 0);
   if (game.mode !== 'play' || chartOpen) return;
   hud.update(game.hudView());
@@ -136,15 +138,7 @@ function frame(now) {
   const real = Math.max(0, (now - last) / 1000);
   last = now;
   const dt = Math.min(real, 0.05);
-  // ease the resolution down if the machine is struggling, once a second at most
-  if (real < 0.5 && !document.hidden) {
-    slow = real > 0.026 ? slow + real : Math.max(0, slow - real * 0.5);
-    if (slow > 1.6 && quality > 0.55) {
-      quality -= 0.15;
-      slow = 0;
-      resize();
-    }
-  }
+  if (real < 0.5 && !document.hidden) quality.watch(real);
   advance(dt);
   present(dt);
 }
@@ -159,8 +153,10 @@ async function boot() {
       await new Promise((r) => setTimeout(r));
       mark = performance.now();
     }
+  quality = new Quality(renderer, post, game.world, resize);
+  if (query.has('quality')) quality.set(Number(query.get('quality')));
   $('#resume').hidden = !Journey.saved();
-  window.longEbb = { game, advance, present, hud, input, renderer, openChart: setChart };
+  window.longEbb = { game, advance, present, hud, input, renderer, quality, openChart: setChart };
   if (shot) {
     $('#title').hidden = true;
     await stageShot(shot, game, {

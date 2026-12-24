@@ -24,12 +24,14 @@ export class Puddles {
   constructor(scene, hidden) {
     const p = placeById('undertown'),
       y = groundHeight(p.x, p.z) + LIFT;
+    this.mirrored = true;
     this.hidden = hidden;
     this.level = y;
     this.eye = new THREE.PerspectiveCamera();
     this.target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
     this.uniforms = {
       ...air,
+      clear: { value: 1 },
       mirror: { value: this.target.texture },
       toMirror: { value: new THREE.Matrix4() },
       middle: { value: new THREE.Vector2(p.x, p.z) },
@@ -46,7 +48,7 @@ export class Puddles {
         'uniform mat4 toMirror; varying vec4 vMirror; varying vec3 vAt; void main(){ vec4 w=modelMatrix*vec4(position,1.); vAt=w.xyz; vMirror=toMirror*w; gl_Position=projectionMatrix*viewMatrix*w; }',
       fragmentShader: /* glsl */ `
 ${SKY_GLSL}
-uniform sampler2D mirror; uniform vec2 middle; uniform vec4 pools[${POOLS.length}]; varying vec4 vMirror; varying vec3 vAt;
+uniform sampler2D mirror; uniform float clear; uniform vec2 middle; uniform vec4 pools[${POOLS.length}]; varying vec4 vMirror; varying vec3 vAt;
 float ph(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float pn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ph(i),ph(i+vec2(1,0)),f.x),mix(ph(i+vec2(0,1)),ph(i+vec2(1,1)),f.x),f.y); }
 void main(){
@@ -58,6 +60,7 @@ void main(){
   // the lightest breath of wind across it
   vec2 shiver = vec2(pn(at * 3.0 + uTime * 0.5), pn(at * 3.0 - uTime * 0.4 + 9.0)) - 0.5;
   vec3 seen = texture2D(mirror, vMirror.xy / vMirror.w + shiver * vec2(0.006, 0.016)).rgb;
+  if (clear < 0.5) seen = skyColor(normalize(reflect(vAt - cameraPosition, vec3(0., 1., 0.))));
   float slant = 1.0 - normalize(cameraPosition - vAt).y;
   vec3 water = mix(vec3(0.02, 0.05, 0.08), seen * 1.05, 0.5 + 0.45 * slant * slant) + smoothstep(0.1, 0.05, full) * deep * 0.05;
   gl_FragColor = vec4(mix(vec3(0.03, 0.02, 0.07), throughAir(water, vAt, cameraPosition), deep), mix(wet * 0.42, 0.97, deep));
@@ -71,13 +74,14 @@ void main(){
   }
   /** Gone once the sea is over the street, and not drawn at all from far away. */
   update(eye, sea) {
+    this.uniforms.clear.value = Number(this.mirrored);
     this.mesh.visible = sea < this.level - 0.3 && Math.hypot(eye.x - this.mesh.position.x, eye.z - this.mesh.position.z) < NEAR;
   }
 
   /** Look at the street from under it: the eye turned over the water plane, clipped so nothing below shows. */
   reflect(renderer, scene, camera) {
     const e = this.eye;
-    if (camera === e || camera.position.y <= this.level) return;
+    if (camera === e || !this.mirrored || camera.position.y <= this.level) return;
     const buffer = renderer.getDrawingBufferSize(size);
     this.target.setSize(buffer.x >> 1, buffer.y >> 1);
     from.setFromMatrixPosition(camera.matrixWorld);

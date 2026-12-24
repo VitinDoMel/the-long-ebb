@@ -3,7 +3,7 @@
 @font-face { font-family: 'Alegreya'; font-weight: 500; src: url(./fonts/serif.woff2) format('woff2'); }
 @font-face { font-family: 'Alegreya Sans'; font-weight: 500; src: url(./fonts/sans500.woff2) format('woff2'); }
 @font-face { font-family: 'Alegreya Sans'; font-weight: 700; src: url(./fonts/sans700.woff2) format('woff2'); }
-:root { --paper: #f8ecd0; --ink: #33294a; --red: #d23f2c; --brass: #d9a441; --teal: #128089; --sc: 'Alegreya Sans SC', 'Trebuchet MS', sans-serif; --sans: 'Alegreya Sans', 'Trebuchet MS', sans-serif; --serif: 'Alegreya', Georgia, serif; font-size: clamp(13px, 1.25vw, 24px); }
+:root { --paper: #f8ecd0; --ink: #33294a; --red: #d23f2c; --brass: #d9a441; --teal: #128089; --sc: 'Alegreya Sans SC', 'Trebuchet MS', sans-serif; --sans: 'Alegreya Sans', 'Trebuchet MS', sans-serif; --serif: 'Alegreya', Georgia, serif; font-size: clamp(10px, min(1.25vw, 2.23vh), 52px); }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #33294a; color: var(--ink); font-family: var(--sans); user-select: none; }
 [hidden] { display: none !important; }

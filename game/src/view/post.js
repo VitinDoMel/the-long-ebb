@@ -52,6 +52,11 @@ void main(){
   gl_FragColor=vec4(c,1.); }`,
     );
   }
+  /** Samples per pixel for smooth edges; 0 turns it off. */
+  sharpen(samples) {
+    this.frame.samples = samples;
+    this.frame.dispose();
+  }
   resize(w, h) {
     this.frame.setSize(w, h);
     this.small.forEach((p, i) => p.forEach((r) => r.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))));

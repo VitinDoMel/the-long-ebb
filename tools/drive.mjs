@@ -6,13 +6,19 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
 const { chromium } = await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_CORE, 'index.mjs')).href);
-const port = 8100 + (process.pid % 800),
+const port = 8100 + (Math.floor(process.pid / 4) % 1800),
   server = spawn(process.execPath, ['serve.ts', '--port', String(port)], { stdio: 'inherit' });
 await new Promise((r) => setTimeout(r, 900));
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   headless: true,
-  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
+  args: [
+    process.env.SOFTWARE ? '--use-angle=swiftshader' : '--use-angle=d3d11',
+    '--enable-unsafe-swiftshader',
+    '--enable-gpu',
+    '--ignore-gpu-blocklist',
+    '--mute-audio',
+  ],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 // Even headless, Chrome's pointer lock can drag the real mouse of whoever is at this computer: tests never get it.
