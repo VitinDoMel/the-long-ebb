@@ -1,5 +1,6 @@
 // Plays The Long Ebb from the first step to the last lamp using only held keys, the look direction and the rules a player has.
 // LAMPS=n stops after n lamps; SNAP=1 saves a picture at each lamp.
+import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   await open('');
   await page.click('#begin');
@@ -23,6 +24,8 @@ export default async ({ page, open, snap }) => {
         stuck = 0,
         back = 0;
       g.aim(goal);
+      // nothing lights the way any more: the robot keeps a course of its own
+      if (!g.led) g.route.plot(s.pos, goal, g.world.sea);
       while (flat(s.pos, goal) > stop && t < limit) {
         const r = g.route,
           p = r.points[Math.min(r.points.length - 1, r.passed + 2 + Math.floor(s.speed / 9))] ?? goal,
@@ -88,6 +91,43 @@ export default async ({ page, open, snap }) => {
       }
       clear();
       return Math.hypot(t.pos.x - x, t.pos.z - z) <= near;
+    };
+    // the same hands the machines are tested with
+    window.run = (seconds, each) => {
+      for (let c = 0; c < seconds; c += DT) {
+        if (each?.(c) === false) return c;
+        step();
+      }
+      return seconds;
+    };
+    window.hold = (...keys) => {
+      clear();
+      for (const k of keys) key(k, true);
+    };
+    window.tap = (k) => {
+      tap(k);
+      step();
+    };
+    window.toward = (goal) => {
+      g.rig.yaw = Math.atan2(goal.z - g.traveller.pos.z, goal.x - g.traveller.pos.x);
+    };
+    /** From wherever she stands: sweep the horizon with the glass and say what was found. */
+    window.look = () => {
+      const { places } = g.journey,
+        list = g.world.lighthouses.list.filter((l) => l.place.id !== 'home'),
+        had = list.filter((l) => places[l.place.id].known).length;
+      for (const o of list) {
+        if (places[o.place.id].known) continue;
+        const p = g.traveller.pos;
+        hold('KeyQ');
+        run(1.4, () => {
+          g.rig.yaw = Math.atan2(o.place.z - p.z, o.place.x - p.x);
+          g.rig.pitch = -Math.atan2(o.y + o.place.tall * 0.6 - p.y - 1.6, flat(o.place, p));
+        });
+      }
+      hold();
+      const now = list.filter((l) => places[l.place.id].known);
+      note(`the glass finds ${now.length - had} more: ${now.map((l) => l.place.id).join(' ')}`);
     };
     window.use = () => {
       tap('KeyE');
@@ -176,11 +216,22 @@ export default async ({ page, open, snap }) => {
         `climbed to ${t.pos.y.toFixed(1)} of ${l.top.toFixed(1)} in ${(g.journey.time - t0).toFixed(0)} s at ${(t.pos.x - p.x).toFixed(1)},${(t.pos.z - p.z).toFixed(1)}: ${g.deed()?.text}`,
       );
       use();
-      note(`${p.name} lit: ${g.journey.places[id].lit}; lumens left ${g.journey.lumens}`);
+      wait(1);
+      const s0 = g.journey.time,
+        o = {};
+      for (let k = 0; k < 3 && !g.journey.places[id].lit; k++) {
+        window.solve[id](g.world.works.get(id), o);
+        hold();
+        run(1.5, () => !g.journey.places[id].lit);
+      }
+      note(
+        `${p.name} lit: ${g.journey.places[id].lit}, its machine took ${(g.journey.time - s0).toFixed(0)} s ${JSON.stringify(o)}; lumens left ${g.journey.lumens}`,
+      );
       wait(9);
       return g.journey.places[id].lit;
     };
   });
+  await page.evaluate(solveWorks);
   const done = async (label) => {
     const l = await page.evaluate(() => {
       longEbb.present(1);
@@ -255,7 +306,10 @@ export default async ({ page, open, snap }) => {
   for (const [id] of plan) {
     await page.evaluate((id) => {
       fuel();
-      return lamp(id);
+      if (!longEbb.game.journey.places[id].known) window.log.push(`${id} IS NOT ON THE CHART`);
+      const lit = lamp(id);
+      look();
+      return lit;
     }, id);
     await done(id);
   }

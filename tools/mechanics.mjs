@@ -32,6 +32,8 @@ export default async ({ page, open, snap }) => {
     };
   });
   await page.evaluate(solveWorks);
+  // surges are tested by themselves
+  await page.evaluate(() => (longEbb.game.surge.wait = 1e9));
   const part = process.env.PART ?? 'crab';
   if (part === 'crab') {
     const r = await page.evaluate(() => {
@@ -282,7 +284,7 @@ export default async ({ page, open, snap }) => {
       say(`tide ${tide}: a whole peal`, r.best === 7 && r.once === 3 && r.met && r.peals === tide + 1, JSON.stringify(r));
       say(
         `tide ${tide}: the last bell carries her to ${r.to}`,
-        !r.fell && r.clear > 4 && r.up > -1.3 && r.up < 0.5 && (tide === 7 || /Wake|needs/.test(r.deed)) && r.back,
+        !r.fell && r.clear > 4 && r.up > -1.3 && r.up < 0.5 && (tide === 7 || /Wake|Pour|needs/.test(r.deed)) && r.back,
       );
     }
     const kept = await page.evaluate(() => {
@@ -334,6 +336,7 @@ export default async ({ page, open, snap }) => {
         const ring = (goal) => {
           g.fresh();
           const j = g.journey;
+          j.guided = true;
           lamps
             .filter((l) => l !== goal)
             .slice(0, tide)
@@ -1012,6 +1015,166 @@ export default async ({ page, open, snap }) => {
       return out;
     }, process.env.ONLY);
     for (const o of r) say(`${o.id}: oil alone does not wake it, its machine does`, o.waits && o.lit && !o.error, JSON.stringify(o));
+  }
+  if (part === 'find') {
+    const r = await page.evaluate(async () => {
+      const g = longEbb.game,
+        t = g.traveller,
+        j = g.journey,
+        list = g.world.lighthouses.list.filter((l) => l.place.id !== 'home'),
+        out = { start: list.filter((l) => j.places[l.place.id].known).map((l) => l.place.id), sees: {}, told: {} };
+      g.surge.wait = 1e4;
+      // the glass, from the gallery of each lamp, turned slowly all the way round
+      for (const l of list) {
+        for (const o of list) j.places[o.place.id].known = false;
+        const seen = new Set();
+        for (const turn of [-1.6, 0, 1.6]) {
+          const s = g.world.works.get(l.place.id).spot(turn, l.rim - 0.8);
+          t.place(s.x, s.z);
+          t.pos.y = l.top;
+          run(0.4);
+          for (const o of list) {
+            if (o === l) continue;
+            const a = Math.atan2(o.place.z - t.pos.z, o.place.x - t.pos.x);
+            hold('KeyQ');
+            run(1.4, () => {
+              g.rig.yaw = a;
+              g.rig.pitch = -Math.atan2(o.y + o.place.tall * 0.6 - t.pos.y - 1.6, Math.hypot(o.place.x - t.pos.x, o.place.z - t.pos.z));
+            });
+            hold();
+            if (j.places[o.place.id].known) seen.add(o.place.id);
+          }
+        }
+        out.sees[l.place.id] = [...seen];
+      }
+      for (const o of list) j.places[o.place.id].known = false;
+      j.places.penny.lit = true;
+      g.lead();
+      run(0.1);
+      out.trail = [g.route.points.length, g.target];
+      longEbb.present(1);
+      out.course = document.querySelector('#course').textContent;
+      out.card = document.querySelector('#task p').textContent;
+      for (const one of g.world.folk.list) {
+        g.skiff.place(900, 900, 0);
+        const p = one.root.position;
+        t.place(p.x + 1.6, p.z + 1.6);
+        run(0.2);
+        const before = list.filter((l) => j.places[l.place.id].known).length;
+        tap('KeyE');
+        out.told[one.id] = list.filter((l) => j.places[l.place.id].known).length - before;
+        tap('Escape');
+      }
+      g.guide(true);
+      run(0.1);
+      out.guided = [g.route.points.length > 10, g.target?.kind];
+      return out;
+    });
+    say('only Penny Light is on the chart at first', r.start.join() === 'penny');
+    say(
+      'from every lamp the glass finds others',
+      Object.values(r.sees).every((s) => s.length > 0),
+      JSON.stringify(r.sees),
+    );
+    say('and from Penny Light more than one, so there is a choice', r.sees.penny.length > 1);
+    say('after the first lamp nothing leads: no lights, no distance', r.trail[0] === 0 && !r.trail[1] && !r.course, `card: ${r.card}`);
+    say(
+      'those who live down there tell the way',
+      Object.values(r.told).some((n) => n) && Object.values(r.told).reduce((a, b) => a + b) >= 4,
+      JSON.stringify(r.told),
+    );
+    say('a guided journey still has its lights', r.guided[0] && r.guided[1] === 'light');
+  }
+  if (part === 'surge') {
+    const r = await page.evaluate(() => {
+      const g = longEbb.game,
+        t = g.traveller,
+        s = g.skiff,
+        j = g.journey,
+        { sea, lumens } = g.world,
+        out = [];
+      for (const id of ['penny', 'marrow', 'stilt']) j.places[id].lit = true;
+      sea.setStep(3, true);
+      j.taught = ['walk', 'glass', 'ask', 'mark', 'drops'];
+      // somewhere the surge will cover and the tide does not, and somewhere it will not
+      let low, high;
+      for (let k = 0; k < 9000 && !(low && high); k++) {
+        const x = Math.cos(k) * (100 + k * 0.09),
+          z = Math.sin(k) * (100 + k * 0.09),
+          y = ground(x, z);
+        if (y > sea.tide + 4 && y < sea.tide + 9 && Math.abs(ground(x + 5, z) - y) < 1) low ??= { x, z };
+        if (y > sea.tide + 22) high ??= { x, z };
+      }
+      const tale = () => JSON.stringify([j.places, j.folk, [...j.gifts]]);
+      const go = (name, at, riding, skiffAt) => {
+        const o = { name };
+        t.riding = false;
+        s.place(skiffAt.x, skiffAt.z, 0);
+        t.place(at.x, at.z);
+        t.riding = riding;
+        s.adrift = false;
+        run(1);
+        lumens.list.slice(0, 3).forEach((l) => Object.assign(l, { taken: true, home: [l.x, l.z] }));
+        j.lumens = 3;
+        const was = tale(),
+          from = s.pos.clone(),
+          taken = lumens.list.filter((l) => l.taken).length;
+        g.surge.wait = 0;
+        let warned = 0,
+          crest = -99,
+          ebb = 99;
+        run(48, () => {
+          if (g.surge.clock >= 0 && sea.level <= sea.tide + 0.01) warned += 1 / 60;
+          crest = Math.max(crest, sea.level);
+          ebb = Math.min(ebb, sea.level);
+        });
+        Object.assign(o, {
+          warned: +warned.toFixed(0),
+          crest: +(crest - sea.tide).toFixed(1),
+          ebb: +(ebb - sea.tide).toFixed(1),
+          lost: 3 - j.lumens,
+          back: taken - lumens.list.filter((l) => l.taken).length,
+          moved: +Math.hypot(s.pos.x - from.x, s.pos.z - from.z).toFixed(0),
+          adrift: s.adrift,
+          calm: sea.level === sea.tide && g.surge.clock < 0,
+          same: tale() === was,
+        });
+        if (s.adrift && !riding) {
+          tap('KeyR');
+          run(0.5);
+          o.deaf = !g.calling;
+          t.place(s.pos.x + 3, s.pos.z + 2);
+          t.pos.y = Math.max(t.pos.y, sea.level - 1);
+          run(0.3);
+          o.deed = g.deed()?.text;
+          tap('KeyE');
+          o.fetched = t.riding && !s.adrift;
+        }
+        out.push(o);
+      };
+      go('low, on foot', low, false, { x: low.x + 9, z: low.z });
+      go('low, aboard', low, true, low);
+      go('high, skiff beside her', high, false, { x: high.x + 9, z: high.z });
+      return out;
+    });
+    const [low, aboard, high] = r;
+    say(
+      'a surge gives fair warning',
+      r.every((o) => o.warned >= 15 && o.ebb < -3 && o.crest > 12),
+      JSON.stringify(low),
+    );
+    say('caught low she loses oil, and it can be found again', low.lost === 2 && low.back === 2);
+    say(
+      'the skiff goes adrift, deaf to the whistle, until it is boarded',
+      low.adrift && low.moved > 30 && low.deaf && low.fetched,
+      `${low.moved} m, ${low.deed}`,
+    );
+    say('aboard, nothing is lost', !aboard.lost && !aboard.adrift, JSON.stringify(aboard));
+    say('nor on high ground', !high.lost && !high.adrift && high.moved < 6, JSON.stringify(high));
+    say(
+      'and it takes nothing else',
+      r.every((o) => o.same && o.calm),
+    );
   }
   if (part === 'sound') {
     const r = await page.evaluate(async () => {

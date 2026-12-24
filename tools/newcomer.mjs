@@ -45,7 +45,14 @@ export default async ({ page, open, snap }) => {
               S.log.push(`${S.t.toFixed(0)}s stepped off ${left.toFixed(0)} m from the tower`);
             }
           } else {
-            if (prompt.includes('Wake')) {
+            if (prompt.includes('wind')) {
+              // the wheel: stand still and keep hold of it
+              inp.held.clear();
+              inp.held.add('KeyE');
+              longEbb.advance(1 / 60);
+              continue;
+            }
+            if (prompt.includes('Pour')) {
               inp.fresh.add('KeyE');
               S.log.push(`${S.t.toFixed(0)}s prompt: ${prompt}`);
             }
