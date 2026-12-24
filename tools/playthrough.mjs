@@ -140,9 +140,12 @@ export default async ({ page, open, snap }) => {
       note(`the glass finds ${now.length - had} more: ${now.map((l) => l.place.id).join(' ')}`);
     };
     window.use = () => {
+      const was = `${g.deed()?.text} (riding ${g.traveller.riding}, talk ${g.talk.on})`;
       tap('KeyE');
       step();
+      const then = g.traveller.riding;
       step();
+      window.pressed = `${was}, then riding ${then}, ${g.traveller.riding}, mode ${g.mode}, skiff ${g.skiff.speed.toFixed(1)}`;
     };
     window.wait = (sec) => {
       for (let c = 0; c < sec; c += DT) step();
@@ -179,7 +182,7 @@ export default async ({ page, open, snap }) => {
       const k = g.world.keepsakes.list.find((q) => q.place.id === id);
       if (!board())
         return note(
-          `could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}, E would: ${g.deed()?.text}, adrift ${g.skiff.adrift}`,
+          `could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}, E would: ${g.deed()?.text}, adrift ${g.skiff.adrift}, last E: ${window.pressed}`,
         );
       if (k.place.up) sailTo({ x: window.gang[0][0], z: window.gang[0][1], name: 'gangway', id: 'mark', kind: 'mark' }, 7);
       else sailTo(k.place, 34);
