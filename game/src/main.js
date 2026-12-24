@@ -1,13 +1,13 @@
 // Starts The Long Ebb: loads the world a slice at a time, runs the frame loop, and moves between title, play, chart and pause.
 import * as THREE from 'three';
 import { Input } from './input.js';
-import { Hud } from './hud.js';
-import { Sound } from './sound.js';
-import { Post } from './post.js';
 import { Game } from './game.js';
 import { Journey } from './journey.js';
+import { Hud } from './hud.js';
+import { Sound } from './sound.js';
 import { orbitShot } from './camera-rig.js';
 import { stageShot } from './shots.js';
+import { Post } from './post.js';
 
 const $ = (s) => document.querySelector(s), shot = new URLSearchParams(location.search).get('shot');
 const surface = $('#world'), renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: false, powerPreference: 'high-performance' });

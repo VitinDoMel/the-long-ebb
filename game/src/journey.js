@@ -8,11 +8,12 @@ const KEY = 'the-long-ebb/1';
 export class Journey {
   constructor() {
     this.places = Object.fromEntries(PLACES.map((p) => [p.id, { known: p.kind !== 'wonder', found: p.id === 'home', lit: false, kept: false, lost: false }]));
-    this.lumens = 0; this.gathered = 0; this.time = 0; this.gifts = new Set(); this.crabMet = false; this.told = 0; this.done = false; this.boarded = false;
+    this.lumens = 0; this.gathered = 0; this.time = 0; this.gifts = new Set(); this.crabMet = false; this.told = 0; this.done = false; this.boarded = false; this.folk = {}; // who has been spoken to: 'warned' in time, or 'wet'
   }
   get lit() { return LIGHTS.filter((l) => this.places[l.id].lit).length; }
   get kept() { return WONDERS.filter((w) => this.places[w.id].kept).length + (this.crabMet ? 1 : 0); }
   get lost() { return WONDERS.filter((w) => this.places[w.id].lost).length; }
+  get warned() { return Object.values(this.folk).filter((how) => how === 'warned').length; }
   get step() { return this.done ? 7 : this.lit; }
   get cost() { return LAMP_COST[Math.min(this.lit, LAMP_COST.length - 1)]; }
   get nextTide() { return TIDES[Math.min(TIDES.length - 1, this.step + 1)]; }
@@ -43,7 +44,7 @@ export class Journey {
   }
   save(extra) {
     if (extra) this.extra = extra();
-    try { localStorage.setItem(KEY, JSON.stringify({ places: this.places, lumens: this.lumens, gathered: this.gathered, time: this.time, gifts: [...this.gifts], crabMet: this.crabMet, told: this.told, done: this.done, boarded: this.boarded, extra: this.extra })); } catch { /* private window: play on without saving */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ places: this.places, lumens: this.lumens, gathered: this.gathered, time: this.time, gifts: [...this.gifts], crabMet: this.crabMet, told: this.told, done: this.done, boarded: this.boarded, folk: this.folk, extra: this.extra })); } catch { /* private window: play on without saving */ }
   }
   static saved() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
   static forget() { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }

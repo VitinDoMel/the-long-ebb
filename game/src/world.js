@@ -1,21 +1,23 @@
 // Puts the whole world together, in the order it has to exist: floor, wonders, lamps, growth, sea, weather, creatures.
 import * as THREE from 'three';
-import { layFloor } from './terrain.js';
-import { GroundMesh } from './ground-mesh.js';
-import { makeSky } from './sky.js';
-import { turnSky, air } from './atmosphere.js';
-import { raiseWonders } from './wonders.js';
-import { Lighthouses } from './lighthouses.js';
-import { raiseLanternHead } from './lantern-head.js';
-import { Flora } from './flora.js';
-import { Sea } from './sea.js';
 import { Wind } from './wind.js';
-import { SkyRays } from './sky-rays.js';
+import { Sea } from './sea.js';
+import { Wayfarers } from './wayfarers.js';
 import { OldTenement } from './old-tenement.js';
-import { Lumens } from './lumens.js';
 import { Vents } from './vents.js';
+import { Lumens } from './lumens.js';
 import { Keepsakes } from './keepsakes.js';
 import { Trails } from './trails.js';
+import { TideLitter } from './tide-litter.js';
+import { layFloor } from './terrain.js';
+import { GroundMesh } from './ground-mesh.js';
+import { turnSky, air } from './atmosphere.js';
+import { makeSky } from './sky.js';
+import { Lighthouses } from './lighthouses.js';
+import { Flora } from './flora.js';
+import { raiseWonders } from './wonders.js';
+import { raiseLanternHead } from './lantern-head.js';
+import { SkyRays } from './sky-rays.js';
 
 export class World {
   constructor() {
@@ -33,9 +35,9 @@ export class World {
     this.ground = new GroundMesh(s); for (const t of this.ground.build()) yield [0.34 + t * 0.32, 'Raking the sand'];
     for (const t of raiseWonders(s)) yield [0.66 + t * 0.12, 'Running ships aground'];
     this.lighthouses = new Lighthouses(s); raiseLanternHead(s); yield [0.8, 'Putting out the lamps'];
-    this.flora = new Flora(s); for (const t of this.flora.plant()) yield [0.8 + t * 0.12, 'Drying the coral'];
+    this.litter = new TideLitter(s); this.flora = new Flora(s); for (const t of this.flora.plant()) yield [0.8 + t * 0.12, 'Drying the coral'];
     this.sky = makeSky(s); this.sea = new Sea(s); this.wind = new Wind(s); this.vents = new Vents(s); yield [0.94, 'Waking the wind'];
-    this.rays = new SkyRays(s); this.crab = new OldTenement(s); this.lumens = new Lumens(s); this.keepsakes = new Keepsakes(s); this.trails = new Trails(s); yield [1, 'Setting out'];
+    this.rays = new SkyRays(s); this.crab = new OldTenement(s); this.lumens = new Lumens(s); this.keepsakes = new Keepsakes(s); this.folk = new Wayfarers(s); this.trails = new Trails(s); yield [1, 'Setting out'];
   }
   update(dt, time, eye, focus, clockRate = 1) {
     air.uTime.value = time;
@@ -44,7 +46,7 @@ export class World {
     const fx = Math.round(focus.x / snap) * snap, fz = Math.round(focus.z / snap) * snap;
     this.sun.target.position.set(fx, focus.y, fz); this.sun.position.set(fx + d.x * 300, focus.y + Math.max(d.y, 0.16) * 300, fz + d.z * 300);
     this.lantern.position.set(focus.x + (eye.x - focus.x) * 0.3, focus.y + 2.8, focus.z + (eye.z - focus.z) * 0.3); this.lantern.intensity = air.uNight.value * 9;
-    this.ground.update(eye); this.flora.update(eye); this.sea.update(dt, eye); this.wind.update(dt, eye);
+    this.ground.update(eye); this.flora.update(eye); this.litter.update(eye); this.sea.update(dt, eye); this.wind.update(dt, eye);
     this.lighthouses.update(dt, time); this.rays.update(time); this.trails.update(dt);
   }
 }

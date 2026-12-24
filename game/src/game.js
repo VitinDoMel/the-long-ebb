@@ -1,17 +1,17 @@
 // The rules of play: what each key does where Oona stands, how lamps are lit, how the tide answers, and when the tale ends.
 import * as THREE from 'three';
+import { Journey } from './journey.js';
 import { HOME, LIGHTS, WONDERS, placeById } from './places.js';
 import { PICKUP, TIDES } from './config.js';
-import { groundHeight, groundNormal } from './terrain.js';
-import { pushOut } from './solids.js';
-import { World } from './world.js';
 import { Traveller } from './traveller.js';
 import { Skiff } from './skiff.js';
 import { CameraRig, orbitShot } from './camera-rig.js';
 import { Spyglass } from './spyglass.js';
 import { Route } from './route.js';
 import { Chart } from './chart.js';
-import { Journey } from './journey.js';
+import { World } from './world.js';
+import { groundHeight, groundNormal } from './terrain.js';
+import { pushOut } from './solids.js';
 import { clock } from './atmosphere.js';
 import { wrapAngle } from './random.js';
 
@@ -56,7 +56,7 @@ export class Game {
     const w = this.world, t = this.traveller, s = this.skiff, j = this.journey;
     this.time += dt; if (playing) j.time += dt;
     w.crab.move(dt);
-    if (playing && this.freeze <= 0) this.act(dt); else { if (t.riding) s.idle(dt, w.wind, w.sea); else { t.update(dt, { x: 0, z: 0 }, w.wind, w.sea, 0); s.idle(dt, w.wind, w.sea); } }
+    if (playing && this.freeze <= 0) this.act(dt); else { if (t.riding) s.idle(dt, w.wind, w.sea); else { t.update(dt, { x: 0, z: 0 }, w.wind, w.sea, null); s.idle(dt, w.wind, w.sea); } }
     if (this.freeze > 0 && (this.freeze -= dt) <= 0) { this.rig.scene = null; if (this.after) { this.after(); this.after = null; } }
     if (this.calling) this.comeAbout(dt);
     s.crew = t.riding; s.draw(dt, this.time, w.wind, w.sea);
@@ -68,6 +68,7 @@ export class Game {
     w.update(dt, this.time, this.camera.position, on.pos);
     w.trails.behind(s, dt, w.wind, w.sea); w.trails.roll(s);
     w.keepsakes.update(this.time, j, w.sea);
+    for (const one of w.folk.update(dt, this.time, on.pos, j, w.sea.level)) this.hud.banner('Got out with wet boots', one.name, 'Nobody had said the sea was coming.', 3.6);
     for (const e of [...t.events.splice(0), ...s.events.splice(0)]) this.feel(e, on);
     for (const f of w.crab.stomps.splice(0)) { const d = Math.hypot(f.x - on.pos.x, f.z - on.pos.z); if (d < 130) { w.trails.burst(f.x, f.y + 0.4, f.z, 9, 5, 1.6, f.y < w.sea.level ? 1 : 0); if (d < 60) { this.rig.shake = Math.max(this.rig.shake, 0.5 * (1 - d / 60)); this.sound.play('stomp'); } } }
     this.route.update(on.pos, w.sea);
@@ -87,7 +88,7 @@ export class Game {
       const c = Math.cos(this.rig.yaw), k = Math.sin(this.rig.yaw), l = Math.hypot(f, r) || 1;
       t.update(dt, { x: (c * f - k * r) / l, z: (k * f + c * r) / l, run: i.down('ShiftLeft', 'ShiftRight'), jump: i.pressed('Space'), hold: i.down('Space') }, w.wind, w.sea, w.vents.lift(t.pos));
       if (!this.calling) s.idle(dt, w.wind, w.sea);
-      if (t.grounded) { this.stepClock += Math.hypot(t.vel.x, t.vel.z) * dt; if (this.stepClock > 2.2) { this.stepClock = 0; this.sound.play('step'); w.trails.puff(t.pos.x, t.pos.y + 0.1, t.pos.z, 0, 0.5, 0, 0.3, 0.6, 0, 0.3); } }
+      if (t.grounded) { this.stepClock += Math.hypot(t.vel.x, t.vel.z) * dt; if (this.stepClock > 1.15) { this.stepClock = 0; this.sound.play('step'); if (t.pos.y - groundHeight(t.pos.x, t.pos.z) < 0.2) w.trails.tread(t.pos.x, t.pos.z, t.heading); w.trails.puff(t.pos.x, t.pos.y + 0.1, t.pos.z, 0, 0.5, 0, 0.3, 0.6, 0, 0.3); } }
     }
     const hand = t.riding ? s.pos : t.pos, got = w.lumens.update(dt, this.time, hand, t.riding ? PICKUP.skiff : PICKUP.foot, w.sea);
     if (got) { j.lumens += got; j.gathered += got; this.sound.play('lumen'); if (j.gathered <= 2) this.hud.hint('Lumens are lamp oil. Each lamp needs more than the last.', 6); if (j.lumens === j.cost && j.lit < 6) this.hud.hint('Enough to wake a lamp. Follow the lights, or press M and choose another.', 7); }
@@ -107,16 +108,24 @@ export class Game {
     for (const l of w.lighthouses.list) {
       if (Math.hypot(l.place.x - p.x, l.place.z - p.z) > l.R + 5 || Math.abs(p.y - l.top) > 2.4 || j.places[l.place.id].lit) continue;
       if (l.place === HOME && j.lit < 6) return { text: `The Mother Lamp waits for ${6 - j.lit} more` };
-      const risk = j.atRisk(), price = risk.length ? `. The tide will take ${risk.map((r) => (j.places[r.id].known ? r.name : 'something unseen')).join(' and ')}` : '';
+      const risk = j.atRisk(), folk = w.folk.unwarned(j, j.nextTide), price = (risk.length ? `. The tide will take ${risk.map((r) => (j.places[r.id].known ? r.name : 'something unseen')).join(' and ')}` : '') + (folk.length ? `. ${folk.length > 1 ? `${folk.length} people have` : 'Someone has'} not been warned` : '');
       return j.canLight(l.place) ? { text: `Wake ${l.place === HOME ? 'the Mother Lamp' : l.place.name} with ${j.cost} lumens${price}`, run: () => this.lightLamp(l) } : { text: `${l.place.name} needs ${j.cost - j.lumens} more lumens` };
     }
     for (const k of w.keepsakes.list) if (k.group.visible && k.pos.distanceTo(p) < 3.4) return { text: `Open the box`, run: () => this.openBox(k.place) };
     if (w.keepsakes.bask.position.distanceTo(p) < 4) return { text: 'Talk to Aunt Bask', run: () => { this.hud.letter('Aunt Bask', 'Keeper of Lantern Head', j.done ? 'Listen to that. Eleven years, and it still knows the tune.' : BASK[j.told++ % BASK.length], '', 12); this.sound.play('page'); } };
-    if (Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < 5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
+    const one = w.folk.near(p), boat = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
+    if (one && !(boat < 5 && (j.folk[one.id] || boat < one.root.position.distanceTo(p)))) return { text: j.folk[one.id] ? `Talk to ${one.name}` : `Warn ${one.name}`, run: () => this.warn(one) };
+    if (boat < 5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
     return null;
   }
   board() { const t = this.traveller; t.riding = true; t.gliding = false; this.rig.idle = 5; this.sound.play('cloak'); if (!this.journey.boarded) { this.journey.boarded = true; this.hud.hint('Hold W to fill the sail, A and D to steer. Straight into the wind you crawl; across it you fly. The white arrow on the small chart is the wind.', 12); } }
   stepOff() { const t = this.traveller, s = this.skiff; t.riding = false; t.place(s.pos.x - Math.sin(s.heading) * 2.4, s.pos.z + Math.cos(s.heading) * 2.4, s.heading); if (s.afloat) t.pos.y = this.world.sea.level - 1.2; t.pos.y = Math.min(t.pos.y, s.pos.y + 1.5); t.vel.copy(s.vel).multiplyScalar(0.4); }
+  /** Tell someone the sea is coming back: they pay in lamp oil and a mark on the chart. */
+  warn(one) {
+    const j = this.journey, first = !j.folk[one.id]; this.sound.play(first ? 'found' : 'page');
+    if (first) { j.folk[one.id] = 'warned'; j.lumens++; j.gathered++; j.places[one.shows].known = true; j.save(); }
+    this.hud.letter(one.name, one.trade, first ? one.warned : one.away ? 'Go on, I am packing.' : one.home, first ? `One lumen, and a mark on your chart. Warned ${j.warned} of 6` : '', 12);
+  }
   openBox(place) { this.journey.keep(place); this.useGifts(); this.sound.play('keep'); this.hud.letter(place.name, place.keep, place.tale, `Keepsake ${this.journey.kept} of 11`); }
   ringCrab() {
     const j = this.journey; j.crabMet = true; const far = WONDERS.filter((w) => !j.places[w.id].known); let tip = 'It has nothing left to tell you, but it seems pleased you asked.';

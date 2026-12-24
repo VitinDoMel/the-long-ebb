@@ -80,7 +80,7 @@ export class Hud {
   }
   ledger(journey, traveller, skiff, again) {
     const min = Math.round(journey.time / 60), el = $('#ledger'), rest = journey.lost ? `The tide kept ${journey.lost} thing${journey.lost > 1 ? 's' : ''} for itself.` : 'Nothing was left behind.';
-    el.innerHTML = `<h2>The sea came home</h2><p>Aunt Bask heard it before she saw it. ${rest}</p><dl><dt>Lamps lit</dt><dd>7 of 7</dd><dt>Keepsakes carried home</dt><dd>${journey.kept} of 11</dd><dt>Wonders charted</dt><dd>${WONDERS.filter((w) => journey.places[w.id].known).length} of 10</dd><dt>Lumens gathered</dt><dd>${journey.gathered}</dd><dt>Sailed</dt><dd>${(skiff.sailed / 1000).toFixed(1)} km</dd><dt>Walked</dt><dd>${(traveller.walked / 1000).toFixed(1)} km</dd><dt>Time under sail and foot</dt><dd>${min} min</dd></dl><button>Sail the new sea</button>`;
+    el.innerHTML = `<h2>The sea came home</h2><p>Aunt Bask heard it before she saw it. ${rest}</p><dl><dt>Lamps lit</dt><dd>7 of 7</dd><dt>Keepsakes carried home</dt><dd>${journey.kept} of 11</dd><dt>Neighbours warned in time</dt><dd>${journey.warned} of 6</dd><dt>Wonders charted</dt><dd>${WONDERS.filter((w) => journey.places[w.id].known).length} of 10</dd><dt>Lumens gathered</dt><dd>${journey.gathered}</dd><dt>Sailed</dt><dd>${(skiff.sailed / 1000).toFixed(1)} km</dd><dt>Walked</dt><dd>${(traveller.walked / 1000).toFixed(1)} km</dd><dt>Time under sail and foot</dt><dd>${min} min</dd></dl><button>Sail the new sea</button>`;
     $('#hint').classList.remove('on'); el.hidden = false; el.querySelector('button').onclick = () => { el.hidden = true; again(); };
   }
 }
