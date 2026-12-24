@@ -529,6 +529,22 @@ export default async ({ page, open, snap }) => {
       run(0.1);
       run(30, () => !!(g.calling || g.whistled));
       out.air = { far: +Math.hypot(g.skiff.pos.x - t.pos.x, g.skiff.pos.z - t.pos.z).toFixed(1), deed: g.deed()?.text };
+      // E pressed as she walks out of reach still answers what the screen offered; half a second later it does not
+      out.edge = [0, 0.5].map((late) => {
+        t.riding = false;
+        t.place(20, 850);
+        g.skiff.place(20, 854, 0);
+        run(0.5);
+        g.rig.yaw = -Math.PI / 2;
+        hold('KeyW');
+        const offered = g.deed()?.text;
+        run(5, () => g.deed()?.text === 'Board the skiff');
+        run(late);
+        tap('KeyE');
+        hold();
+        return { offered, late, aboard: t.riding };
+      });
+      t.riding = false;
       // the Mother Lamp's ramp, climbed askew: the railing holds a walker and lets a jump over
       const mother = w.lighthouses.list.find((l) => l.place.id === 'home');
       out.ramp = [-0.5, 0.5].map((off) => {
@@ -596,6 +612,7 @@ export default async ({ page, open, snap }) => {
     for (const o of r.whistle)
       say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
     say('whistled for in the air, it waits for the landing', r.air.deed === 'Board the skiff', JSON.stringify(r.air));
+    say('a press answers what the screen has just offered', r.edge[0].offered && r.edge[0].aboard && !r.edge[1].aboard, JSON.stringify(r.edge));
     for (const o of r.ramp) say('the ramp keeps her on, climbed askew', o.up > -0.5 && o.roof && o.held && o.out, JSON.stringify(o));
     for (const o of r.lights) say(`the lights sing, ${o.road}`, o.shaken === 2 && o.got >= 2, JSON.stringify(o));
   }

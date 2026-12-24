@@ -140,12 +140,9 @@ export default async ({ page, open, snap }) => {
       note(`the glass finds ${now.length - had} more: ${now.map((l) => l.place.id).join(' ')}`);
     };
     window.use = () => {
-      const was = `${g.deed()?.text} (riding ${g.traveller.riding}, talk ${g.talk.on})`;
       tap('KeyE');
       step();
-      const then = g.traveller.riding;
       step();
-      window.pressed = `${was}, then riding ${then}, ${g.traveller.riding}, mode ${g.mode}, skiff ${g.skiff.speed.toFixed(1)}`;
     };
     window.wait = (sec) => {
       for (let c = 0; c < sec; c += DT) step();
@@ -154,6 +151,8 @@ export default async ({ page, open, snap }) => {
       if (!g.traveller.riding) {
         const s = g.skiff.pos;
         walk(s.x, s.z, 3.2, 40);
+        // someone nearer than the skiff is spoken to first, and heard out
+        for (let k = 0; k < 12 && (g.talk.on || /^(Warn|Talk to) /.test(g.deed()?.text)); k++) use();
         if (g.deed()?.text !== 'Board the skiff') {
           const from = spot(s);
           tap('KeyR');
@@ -182,7 +181,7 @@ export default async ({ page, open, snap }) => {
       const k = g.world.keepsakes.list.find((q) => q.place.id === id);
       if (!board())
         return note(
-          `could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}, E would: ${g.deed()?.text}, adrift ${g.skiff.adrift}, last E: ${window.pressed}`,
+          `could not board: she is at ${spot(g.traveller.pos)}, the skiff at ${spot(g.skiff.pos)}, E would: ${g.deed()?.text}, adrift ${g.skiff.adrift}`,
         );
       if (k.place.up) sailTo({ x: window.gang[0][0], z: window.gang[0][1], name: 'gangway', id: 'mark', kind: 'mark' }, 7);
       else sailTo(k.place, 34);

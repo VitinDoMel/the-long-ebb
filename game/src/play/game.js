@@ -364,9 +364,12 @@ export class Game {
     this.talk.update(t.pos);
     const deed = this.talk.on ? null : this.deed();
     this.hud.prompt('E', deed?.text);
+    if (deed) this.offer = { deed, until: this.time + 0.2 };
     if (!i.pressed('KeyE')) return;
     if (this.talk.on) this.talk.next();
-    else deed?.run?.();
+    // a hand answers what the eye has just read, though she may have slid out of reach meanwhile
+    else (deed ?? (this.offer?.until > this.time ? this.offer.deed : null))?.run?.();
+    this.offer = null;
   }
 
   /** What waking the next lamp will cost those who live low. */
