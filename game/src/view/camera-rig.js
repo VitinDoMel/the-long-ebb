@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { groundHeight } from '../world/terrain.js';
 import { Sight } from '../play/shapes.js';
+import { pushOut } from '../play/solids.js';
 import { settings } from './settings.js';
 import { ease, clamp, wrapAngle, lerp } from '../kit/random.js';
 
 const GAP = 0.28, // kept between the eye and whatever is behind it
   WAYS = [0, 0.3, -0.3, 0.6, -0.6].flatMap((swing) => [0, 0.3, -0.2].map((rise) => ({ swing, rise }))); // where else to look from
 const over = new THREE.Vector3(),
-  next = new THREE.Vector3();
+  next = new THREE.Vector3(),
+  off = { x: 0, z: 0 };
 
 export class CameraRig {
   constructor(camera) {
@@ -53,10 +55,18 @@ export class CameraRig {
       [0, -0.25],
     ])
       open = Math.min(open, this.sight.open(over, x * far - Math.sin(yaw) * s, y * far + u, z * far + Math.cos(yaw) * s));
-    for (let k = 1; land && k <= 8; k++) {
-      const d = (k / 8) * far;
+    // nor into a lamp room or a house, even where one could look in between the bars
+    for (let k = 1; k <= 12; k++) {
+      const d = (k / 12) * far,
+        px = over.x + x * d,
+        py = over.y + y * d,
+        pz = over.z + z * d;
       if (d > open * far) break;
-      if (over.y + y * d < Math.max(groundHeight(over.x + x * d, over.z + z * d), sea.level) + 0.45) open = (k - 1) / 8;
+      if (
+        (land && py < Math.max(groundHeight(px, pz), sea.level) + 0.45) ||
+        (this.outside && pushOut({ x: px, z: pz }, 0.25, py, py + 0.2, off, false))
+      )
+        open = (k - 1) / 12;
     }
     return clamp(open * far - GAP, 0.9, this.dist);
   }
@@ -68,6 +78,7 @@ export class CameraRig {
       return this.dist;
     }
     this.sight.gather(this.focus, this.dist + 1);
+    this.outside = !pushOut(this.focus, 0.1, this.focus.y, this.focus.y + 0.1, off, false);
     const tight = clamp((3.4 - (this.reach ?? 9)) / 2, 0, 1),
       yaw = this.yaw + this.swing;
     if (!who.riding) {
@@ -81,8 +92,9 @@ export class CameraRig {
     }
     // where she will be in a third of a second
     next.subVectors(this.focus, this.was ?? this.focus).divideScalar(Math.max(dt, 1e-3));
+    if (next.length() > 60) next.set(0, 0, 0); // set down somewhere else, not gone there
     this.was = (this.was ?? new THREE.Vector3()).copy(this.focus);
-    this.drift.lerp(next.clampLength(0, 40), 1 - Math.exp(-8 * dt));
+    this.drift.lerp(next, 1 - Math.exp(-8 * dt));
     next.copy(over).addScaledVector(this.drift, 0.35);
     // rising ground only brings it nearer, low as it is: the horizon stays in the picture
     let way = WAYS[0];
@@ -125,7 +137,7 @@ export class CameraRig {
     this.focus.x = ease(this.focus.x, who.pos.x, 16, dt);
     this.focus.z = ease(this.focus.z, who.pos.z, 16, dt);
     this.focus.y = ease(this.focus.y, Math.max(who.pos.y + lift, who.swimming ? sea.level + 2 : -1e9), who.riding ? 7 : 12, dt);
-    if (this.focus.distanceTo(who.pos) > 25) this.focus.copy(who.pos);
+    if (this.focus.distanceTo(who.pos) > 25) this.focus.copy(who.pos).y += lift;
     this.fov = ease(this.fov, who.aiming ? who.aiming : 60 + clamp(who.speed - 8, 0, 26) * 0.62, 6, dt);
     const free = this.settle(dt, who, sea);
     if (who.aiming) this.reach = this.dist;

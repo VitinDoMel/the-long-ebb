@@ -156,7 +156,7 @@ export class Game {
     this.mode = 'play';
     if (this.journey.guided) this.guide(true);
     this.rig.scene = null;
-    this.rig.focus.copy(this.traveller.pos);
+    this.rig.focus.copy(this.traveller.pos).y += 1.55; // her eyes, not her feet
     if (!this.journey.boarded) {
       this.hud.banner('Year eleven without a sea', 'Lantern Head', 'Six lamps are dark. Wake them, and the water will know the way home.', 5);
     } else this.hud.banner('Back on course', placeById(this.target?.id)?.name ?? 'The Long Ebb', '', 2.5);

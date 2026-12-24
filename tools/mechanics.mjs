@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|works|surge|find|ashore|choice|roofs|under|seen|whistle|eye node tools/drive.mjs tools/mechanics.mjs`.
 import { solveWorks } from './solve-works.mjs';
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
@@ -1132,6 +1132,90 @@ export default async ({ page, open, snap }) => {
         `${o.walled} of ${o.frames} frames with something between, ${o.jolt} m at most in one frame; ${o.leaps.length} leaps ${o.leaps.slice(0, 8).join(' | ')}`,
       );
     }
+  }
+  if (part === 'eye') {
+    // turning on the spot in tight places: on six galleries, between houses, under the pier. Never a bar or a wall in the lens
+    const r = await page.evaluate(async () => {
+      const T = await import('three'),
+        { HOME, PLACES } = await import(new URL('./src/places.js', location.href)),
+        g = longEbb.game,
+        t = g.traveller,
+        ray = new T.Raycaster(),
+        out = [],
+        town = PLACES.find((p) => p.id === 'undertown'),
+        spots = [];
+      g.skiff.place(900, 900, 0);
+      for (const l of g.world.lighthouses.list.filter((q) => q.place.gate))
+        for (const d of [-1, 0, 1]) {
+          const a = l.open.middle + Math.PI + d;
+          spots.push([`${l.place.id} gallery`, l.place.x + Math.cos(a) * (l.R + 1.6), l.place.z + Math.sin(a) * (l.R + 1.6), l.top + 0.05]);
+        }
+      for (let k = 0; k < 8; k++) spots.push(['village', HOME.x + Math.cos(k * 0.8) * 38, HOME.z + Math.sin(k * 0.8) * 38]);
+      for (let k = 0; k < 8; k++) spots.push(['undertown', town.x + ((k % 4) - 1.5) * 9, town.z + (k < 4 ? -8 : 10)]);
+      for (const [name, x, z, y] of spots) {
+        t.riding = false;
+        t.place(x, z);
+        if (y) t.pos.y = y;
+        else {
+          // dropped from above, so that she comes to rest where the game lets her: in the street or on a roof, never within one
+          t.pos.y += 14;
+          t.grounded = false;
+          for (let f = 0; f < 240 && !(t.grounded && f > 20); f++) longEbb.advance(1 / 60);
+        }
+        g.rig.reach = undefined;
+        const o = { name, looks: 0, blocked: 0, near: 9, jolt: 0, by: [] };
+        let was = null;
+        for (let f = 0; f < 260; f++) {
+          g.rig.yaw = (f / 200) * Math.PI * 2;
+          g.rig.pitch = 0.16;
+          longEbb.advance(1 / 60);
+          const eye = g.camera.position,
+            rel = eye.clone().sub(g.rig.focus);
+          if (f > 40) {
+            o.near = Math.min(o.near, rel.length());
+            if (was) o.jolt = Math.max(o.jolt, Math.abs(rel.length() - was));
+          }
+          was = rel.length();
+          if (f < 40 || f % 5) continue;
+          o.looks++;
+          g.camera.updateMatrixWorld(true);
+          let hit = 0;
+          for (const px of [-0.4, 0, 0.4])
+            for (const py of [-0.3, 0.1, 0.5]) {
+              ray.setFromCamera(new T.Vector2(px, py), g.camera);
+              ray.far = 0.8;
+              const h = ray.intersectObjects(g.world.scene.children, true).find((q) => {
+                if (!q.object.visible || !q.object.material.isMeshLambertMaterial) return false;
+                for (let m = q.object; m; m = m.parent) if (m === t.model.root) return false;
+                return true;
+              });
+              if (h) {
+                hit++;
+                o.last = `${f}: ${h.distance.toFixed(2)} m off, ${(h.point.y - t.pos.y).toFixed(1)} up, eye ${rel.length().toFixed(1)}`;
+              }
+            }
+          if (hit > 2) {
+            o.blocked++;
+            o.by.push(`${hit} of 9 at ${o.last}`);
+          }
+        }
+        out.push(o);
+      }
+      return out;
+    });
+    const looks = r.reduce((n, o) => n + o.looks, 0),
+      bad = r.filter((o) => o.blocked);
+    // a post of the bells may pass by
+    say(
+      'turning on the spot, nothing fills the lens',
+      bad.reduce((n, o) => n + o.blocked, 0) < looks * 0.01 && bad.every((o) => o.blocked < 3),
+      `${bad.reduce((n, o) => n + o.blocked, 0)} of ${looks} looks, from ${r.length} spots: ${bad.map((o) => `${o.name} ${o.by.join(' / ')}`).join(' | ')}`,
+    );
+    say(
+      'and the eye glides',
+      Math.max(...r.map((o) => o.jolt)) < 0.3,
+      `${Math.max(...r.map((o) => o.jolt)).toFixed(2)} m at most in a frame, as near as ${Math.min(...r.map((o) => o.near)).toFixed(1)} m`,
+    );
   }
   if (part === 'whistle') {
     // from inside, behind and on top of everything, on dry floor and at the fifth tide: no part of the way may lie in a wall
