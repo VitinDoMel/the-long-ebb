@@ -294,7 +294,7 @@ export class Skiff {
       p.x += (v.x * dt) / strides;
       p.z += (v.z * dt) / strides;
       this.loose?.shove(this, 1.5, p.y, p.y + 2, 4, nudge);
-      for (const wall of [() => pushOut(p, 1.5, p.y, p.y + 2, nudge), () => pushShapes(p, 1.1, HULL, nudge)]) {
+      for (const wall of [() => pushOut(p, 1.5, p.y, p.y + 2, nudge, true), () => pushShapes(p, 1.1, HULL, nudge)]) {
         if (!wall()) continue;
         p.x += nudge.x;
         p.z += nudge.z;
@@ -334,7 +334,7 @@ export class Skiff {
       const climb = (rest - (p.y - v.y * dt)) / Math.max(dt, 1e-3);
       if (wasUp && this.airTime > 0.3) this.events.push('land');
       p.y = rest;
-      v.y = clamp(climb, -30, 13);
+      v.y = clamp(climb, -30, Math.min(13, Math.hypot(v.x, v.z) * 1.2)); // a slope throws it as hard as it was taken; a kerb under a parked keel does not
       this.grounded = true;
       this.airTime = 0;
     } else if (p.y - rest < 0.32 && v.y < 2.5 && this.airTime < 0.1) {

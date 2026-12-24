@@ -33,6 +33,7 @@ export const air = {
   uSunDir: { value: new THREE.Vector3(0.4, 0.5, 0.3) },
   uSunColor: { value: C('#fff0d2') },
   uZenith: { value: C('#1f7fb4') },
+  uHer: { value: new THREE.Vector4() }, // Oona, and whether what hides her should open
   uBand: { value: C('#6cc4cc') },
   uHorizon: { value: C('#ffe6bf') },
   uHaze: { value: 0.0005 },
@@ -45,6 +46,7 @@ export const clock = { hour: 8.4, night: 0 };
 
 export const SKY_GLSL = /* glsl */ `
 uniform vec3 uSunDir, uSunColor, uZenith, uBand, uHorizon;
+uniform vec4 uHer;
 uniform float uHaze, uSea, uNight, uTime;
 vec3 skyColor(vec3 d) {
   float y = max(d.y, 0.0);
@@ -85,6 +87,7 @@ export function dress(material, opts = {}) {
       .replace('#include <fog_vertex>', FOG_VERT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vAirWorld;\n${SKY_GLSL}\n${opts.head ?? ''}`)
+      .replace('#include <clipping_planes_fragment>', opts.opens ? OPEN_GLSL : '')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${opts.color ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opts.normal ?? ''}`)
       .replace(
@@ -97,14 +100,29 @@ export function dress(material, opts = {}) {
   return material;
 }
 
+/** Between the eye and Oona: away with whatever is within a stride of the line, thinning out dot by dot at the rim. */
+const OPEN_GLSL = /* glsl */ `
+if (uHer.w > 0.5) {
+  vec3 line = uHer.xyz - cameraPosition, part = vAirWorld - cameraPosition;
+  float far = length(line), along = dot(part, line) / far;
+  if (along < far - 0.95) {
+    float wide = length(part - line / far * along), dots = fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584))));
+    if (wide < 0.85 + dots * 0.35) discard;
+  }
+}`;
 /** Everything solid that is not ground: vertex coloured, flat cut, wet and vivid below the water line. */
 export const WET_GLSL = /* glsl */ `
 float under = smoothstep(uSea + 0.5, uSea - 1.0, vAirWorld.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.9, 1.0), under * 0.6);`;
 
-export const solidMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { key: 'solid', color: WET_GLSL });
+export const solidMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), {
+  key: 'solid',
+  opens: true,
+  color: WET_GLSL,
+});
 export const doubleMaterial = dress(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), {
   key: 'double',
+  opens: true,
   color: WET_GLSL,
 });
 /** Thin cloth with the sun behind it. */

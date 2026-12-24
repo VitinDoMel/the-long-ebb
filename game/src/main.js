@@ -9,7 +9,7 @@
 //                lamp), whales.js, sky-rays.js, and Oona herself
 //   world/       the floor and what grows on it, the sea, wind lanes, warm vents, sky, light and air
 //   landmarks/   seven lighthouses, ten wonders, the village on the hill
-//   view/        camera, HUD, the chart that inks itself as you explore, sound, bloom and colour, quality steps
+//   view/        camera, HUD, the menu and what it sets, the chart that inks itself as you explore, sound, bloom and colour, quality steps
 //   kit/         the paper-model workshop every shape is cut in, and seeded random numbers
 //   places.js    the gazetteer: every named place, road, vent and shore;  config.js  every number the world is tuned by
 //
@@ -25,6 +25,8 @@ import { orbitShot } from './view/camera-rig.js';
 import { stageShot } from './shots.js';
 import { Post } from './view/post.js';
 import { Quality } from './view/quality.js';
+import { Menu } from './view/menu.js';
+import { settings } from './view/settings.js';
 
 const $ = (s) => document.querySelector(s),
   query = new URLSearchParams(location.search), // ?quality=0..4 starts on that step
@@ -85,44 +87,92 @@ $('#sheet').addEventListener('click', (e) => {
   drawChart();
 });
 
+const menu = new Menu($('#menu'), {
+  carryOn: () => (game.mode === 'play' ? setPause(false) : start(true)),
+  // from a game already under way the world has to be built afresh
+  setOut() {
+    Journey.forget();
+    game.mode === 'play' ? location.reload() : start(false);
+  },
+  leave() {
+    game.keepPlace();
+    location.reload();
+  },
+  guided: () => game.journey.guided,
+  // on the title page it is only a wish: the chart gives nothing away before the game begins
+  guide: (on) => (game.mode === 'play' ? game.guide(on) : (game.journey.guided = on)),
+  mute: () => sound.mute(!sound.muted),
+  apply(name) {
+    apply(name);
+    sound.start();
+    sound.sample(name);
+  },
+});
+/** Carry out one setting. */
+function apply(name) {
+  const v = settings[name];
+  if (name in sound.levels) sound.mix({ [name]: v });
+  else if (name === 'quality') quality.choose(v);
+  else if (name === 'size') document.documentElement.style.setProperty('--size', v);
+  else if (name === 'full') fullScreen(v);
+}
+/** In full screen the browser is asked to leave Esc to the game. */
+async function fullScreen(on) {
+  if (on === Boolean(document.fullscreenElement)) return;
+  try {
+    await (on ? document.documentElement.requestFullscreen() : document.exitFullscreen());
+    if (on) await navigator.keyboard?.lock?.(['Escape']);
+  } catch {
+    /* not allowed here: the window stays as it is */
+  }
+}
+
 function start(resume) {
+  const { guided } = game.journey; // as chosen on the title page
+  menu.close();
   $('#title').hidden = true;
   hud.show('#hud', true);
   sound.start();
   input.grab();
+  if (settings.full) fullScreen(true);
   if (resume) game.restore(Journey.saved());
   else Journey.forget();
-  game.begin(!resume && $('#guided input').checked);
+  game.journey.guided = guided;
+  game.begin();
   surface.focus();
 }
 function setPause(on) {
+  if (on === paused) return;
   paused = on;
-  $('#guide').textContent = game.journey.guided ? 'Find my own way' : 'Let the lights guide me';
   hud.show('#pause', on);
-  if (!on) {
+  if (on) {
+    input.release();
+    menu.open($('#pause'), { paused: true, saved: true });
+  } else {
+    menu.close();
+    input.free = performance.now(); // if the browser will not give the mouse back yet, it looks around all the same
     input.grab();
+    if (settings.full) fullScreen(true);
     sound.start();
+    surface.focus();
   }
 }
-$('#begin').onclick = () => start(false);
-$('#resume').onclick = () => start(true);
-$('#pause').onclick = () => setPause(false);
-$('#guide').onclick = () => game.guide(!game.journey.guided); // the click goes on to close the page
 surface.addEventListener('mousedown', () => {
   if (game.mode === 'play' && !chartOpen && !input.locked && !shot) input.grab();
 });
-document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement || game.mode !== 'play') return;
-  if (game.putAway())
-    input.free = performance.now(); // Esc ended a conversation, not the game
-  else if (!document.pointerLockElement && game.mode === 'play' && !chartOpen && $('#ledger').hidden && !shot) setPause(true);
-});
+/** Esc, or the mouse taken away: a conversation ends, and otherwise the game is becalmed. */
+function escape() {
+  if (game.mode !== 'play' || paused) return;
+  if (game.putAway()) input.free = performance.now();
+  else if (!chartOpen && $('#ledger').hidden && !shot) setPause(true);
+}
+document.addEventListener('pointerlockchange', () => document.pointerLockElement || escape());
 
 /** One frame of world time; everything on screen follows from it. */
 function advance(dt) {
   if (game.mode === 'play') {
     if (input.pressed('KeyM', 'Tab') && !paused && game.freeze <= 0) setChart(!chartOpen);
-    if (input.pressed('Escape')) chartOpen ? setChart(false) : game.putAway();
+    if (input.pressed('Escape')) chartOpen ? setChart(false) : document.pointerLockElement ? input.release() : escape();
     if (input.pressed('KeyN')) sound.mute(!sound.muted);
   }
   const playing = game.mode === 'play' && !chartOpen && !paused && $('#ledger').hidden;
@@ -176,8 +226,9 @@ async function boot() {
     }
   quality = new Quality(renderer, post, game.world, resize);
   if (query.has('quality')) quality.set(Number(query.get('quality')));
-  $('#resume').hidden = !Journey.saved();
-  window.longEbb = { game, advance, present, hud, input, renderer, quality, openChart: setChart };
+  else if (settings.quality >= 0) quality.choose(settings.quality);
+  for (const name of ['size', ...Object.keys(sound.levels)]) apply(name);
+  window.longEbb = { game, advance, present, hud, sound, input, renderer, quality, openChart: setChart };
   if (shot) {
     $('#title').hidden = true;
     await stageShot(shot, game, {
@@ -199,6 +250,9 @@ async function boot() {
   advance(0.016);
   present(0);
   $('#loading').classList.add('gone');
+  const saved = Journey.saved();
+  if (saved) game.journey.guided = Boolean(saved.guided);
+  menu.open($('#title'), { paused: false, saved: Boolean(saved) });
   last = performance.now();
   requestAnimationFrame(frame);
 }

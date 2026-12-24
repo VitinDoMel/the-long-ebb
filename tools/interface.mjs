@@ -84,7 +84,8 @@ export default async ({ page, open, snap }) => {
     await read(() => document.dispatchEvent(new Event('pointerlockchange')));
     await page.waitForTimeout(200);
     if (!(await page.isVisible('#pause'))) return null;
-    await page.click('#guide');
+    await page.click('#mode');
+    await page.click('#resume');
     await page.waitForTimeout(200);
     return read(() => [longEbb.game.journey.guided, longEbb.game.route.points.length > 5, document.querySelector('#pause').hidden]);
   };

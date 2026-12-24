@@ -6,11 +6,10 @@ import { ceilingAt, pushShapes, topAt } from './shapes.js';
 import { groundNormal } from '../world/terrain.js';
 import { ease, wrapAngle, clamp } from '../kit/random.js';
 
-const nudge = { x: 0, z: 0 },
+const probe = new THREE.Vector3(),
+  nudge = { x: 0, z: 0 },
   normal = new THREE.Vector3(),
   CHEST = [WALK.stepUp + WALK.radius, WALK.height - WALK.radius]; // where walls are felt: whatever is lower gets stepped on
-
-const probe = new THREE.Vector3();
 
 export class Traveller {
   /** model: the figure that acts out what happens here. */
@@ -66,7 +65,7 @@ export class Traveller {
   clear(from, angle, far) {
     for (let d = 0.3; d <= far + 0.01; d += 0.3) {
       probe.set(from.x + Math.cos(angle) * d, from.y + 0.3, from.z + Math.sin(angle) * d);
-      if (pushOut(probe, WALK.radius, probe.y, probe.y + WALK.height, nudge) || pushShapes(probe, WALK.radius, CHEST, nudge)) return false;
+      if (pushOut(probe, WALK.radius, probe.y, probe.y + WALK.height, nudge, false) || pushShapes(probe, WALK.radius, CHEST, nudge)) return false;
     }
     return true;
   }
@@ -147,7 +146,6 @@ export class Traveller {
       p.x += (v.x * dt) / strides;
       p.z += (v.z * dt) / strides;
       if (this.loose?.shove(this, WALK.radius, p.y, p.y + WALK.height, 1, nudge)) this.yieldTo(nudge);
-      if (pushOut(p, WALK.radius, p.y, p.y + WALK.height, nudge)) this.yieldTo(nudge);
       if (pushShapes(p, WALK.radius, CHEST, nudge)) this.yieldTo(nudge);
       for (const o of this.company()) {
         const dx = p.x - o.x,

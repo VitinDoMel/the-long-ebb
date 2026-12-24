@@ -1,4 +1,5 @@
-// What feet and hulls can stand on or bump into besides the ground: posts, blocks, ramps and winding stairs.
+// Smooth floors to stand on besides the ground: posts, blocks, ramps and winding stairs. What stops a body is what is drawn (shapes.js);
+// the walls here are only rough outlines, for planning a course, keeping the eye out of houses, and keeping a mast from under a ramp.
 import { groundHeight } from '../world/terrain.js';
 import { clamp } from '../kit/random.js';
 
@@ -67,8 +68,8 @@ export function floorAt(x, z, y, step) {
   return best;
 }
 
-/** Push a round body out of any wall it is inside. Returns true if it touched one; `out` gets the correction. */
-export function pushOut(pos, radius, foot, head, out) {
+/** Push a round body out of any outline it is inside: true if it touched one, and `out` gets the correction. `ramps`: true for only those, false for all but those. */
+export function pushOut(pos, radius, foot, head, out, ramps = null) {
   out.x = 0;
   out.z = 0;
   const list = grid.get(key(pos.x, pos.z));
@@ -76,7 +77,7 @@ export function pushOut(pos, radius, foot, head, out) {
   let hit = false;
   for (const s of list) {
     if (s.kind === 'stair' || s.kind === 'deck') continue;
-    if (head < s.base) continue;
+    if (head < s.base || (ramps !== null && ramps !== (s.top2 !== undefined && s.top2 !== s.top))) continue;
     const dx = pos.x + out.x - s.x,
       dz = pos.z + out.z - s.z;
     if (s.kind === 'post') {
