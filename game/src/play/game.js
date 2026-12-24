@@ -16,7 +16,8 @@ import { Chart } from '../view/chart.js';
 import { CameraRig, orbitShot } from '../view/camera-rig.js';
 import { TravellerModel } from '../characters/traveller-model.js';
 import { groundHeight, groundNormal } from '../world/terrain.js';
-import { pushOut } from './solids.js';
+import { floorAt } from './solids.js';
+import { Homing } from './homing.js';
 import { clock } from '../world/atmosphere.js';
 import { lerp, wrapAngle } from '../kit/random.js';
 
@@ -37,17 +38,6 @@ function bearing(from, to) {
     z = to.z - from.z,
     m = Math.max(1, Math.round(Math.hypot(x, z) / 100)) * 100;
   return `${m < 1000 ? `${m} metres` : `${m / 1000} km`} to the ${POINTS[(Math.round(Math.atan2(z, x) / (Math.PI / 4)) + 8) % 8]}`;
-}
-/** Is there a step too high to walk up on the straight way from her to (x, z)? */
-function ledge(from, x, z, sea) {
-  const far = Math.ceil(Math.hypot(x - from.x, z - from.z));
-  let last = from.y;
-  for (let k = 1; k <= far; k++) {
-    const y = Math.max(groundHeight(lerp(from.x, x, k / far), lerp(from.z, z, k / far)), sea);
-    if (y - last > 1.1) return true;
-    last = y;
-  }
-  return false;
 }
 /** Lights of the course to touch in a row before one gives up a lumen, and how many lumens they hold between two lamps. */
 const SONG = { run: 24, gives: 2 };
@@ -120,7 +110,7 @@ export class Game {
       this.skiff.sailed = e.sailed;
     }
     this.useGifts();
-    this.aim(j.nextLamp(this.traveller.pos));
+    this.lead();
   }
   /** What the save needs beyond the journey itself: positions, the inked chart, lumens already taken. */
   extra() {
@@ -156,9 +146,23 @@ export class Game {
     this.rig.focus.copy(this.traveller.pos);
     if (!this.journey.boarded) {
       this.hud.banner('Year eleven without a sea', 'Lantern Head', 'Six lamps are dark. Wake them, and the water will know the way home.', 5);
-    } else this.hud.banner('Back on course', placeById(this.target.id)?.name ?? 'The Long Ebb', '', 2.5);
+    } else this.hud.banner('Back on course', placeById(this.target?.id)?.name ?? 'The Long Ebb', '', 2.5);
   }
 
+  /** Write the journey down as it stands. */
+  keepPlace() {
+    this.journey.save(() => this.extra());
+  }
+  /** With lights to every lamp, or without. */
+  guide(on) {
+    this.journey.guided = on;
+    this.lead();
+  }
+  /** What to make for next, unless that is for the player to find. */
+  lead() {
+    const j = this.journey;
+    this.aim(j.guided || !j.lit || j.lit === 6 ? j.nextLamp(this.traveller.pos) : null);
+  }
   /** One step of everything: play, then the camera, the world, sounds and what Oona notices. */
   update(dt, playing) {
     const w = this.world,
@@ -395,6 +399,7 @@ export class Game {
   /** Step into the skiff. */
   board() {
     const t = this.traveller;
+    this.calling = null;
     t.riding = true;
     t.gliding = false;
     this.rig.idle = 5;
@@ -610,7 +615,7 @@ export class Game {
         this.target = null;
         return;
       }
-      this.aim(j.nextLamp(this.traveller.pos));
+      this.lead();
       const shore = bearing(this.traveller.pos, w.bells.shore);
       this.hud.hint(
         j.lit === 6
@@ -618,7 +623,7 @@ export class Game {
           : j.lit === 1
             ? 'Jump the railing and hold Space to glide down. Press M to choose the next lamp.'
             : j.bellsMet
-              ? `The moon bells have followed the shore: ${shore}. Ring all seven, and the last will carry you to ${this.target.name}.`
+              ? `The moon bells have followed the shore: ${shore}. Ring all seven, and the last will carry you to ${this.target?.name ?? 'a lamp'}.`
               : `Seven lights crossed the sky just now, and came down ${shore}, where the sea ends.`,
         9,
       );
@@ -632,51 +637,64 @@ export class Game {
     this.sound.play('whistle');
     this.whistled = true;
   }
-  /** It runs in from behind and stops within reach at her side, its bow already on the course and never dead into the wind. */
+  /** It sails round whatever stands between them to the nearest place it can lie, its bow already on the course and never dead into the wind. */
   findBerth() {
-    const t = this.traveller,
-      out = { x: 0, z: 0 },
-      wind = this.world.wind.angle,
-      course = this.route.heading(t.pos) ?? this.rig.yaw,
+    const { traveller: t, skiff: s, rig, world: w } = this,
+      wind = w.wind.angle,
+      course = this.route.heading(t.pos) ?? rig.yaw,
       off = wrapAngle(course - wind),
-      bow = Math.abs(off) > 2.1 ? wind + Math.sign(off) * 2.1 : course;
-    // [how far off, how much higher, how much lower, how far round behind her]: beside her and in view if there is room;
-    // failing that anywhere she can walk to, then below her, and up on a ledge only when there is nothing else
-    for (const [far, up, down, front] of [
-      [6.2, 2, 2, 0.1],
-      [6.2, 2, 2, -1],
-      [40, 3, 3, -1],
-      [40, 3, 1e3, -1],
-      [40, 1e3, 1e3, -1],
-    ])
-      for (let k = 0; k < 60; k++) {
-        const a = this.rig.yaw + 0.8 + k * 2.4,
-          d = lerp(4.4, far, k / 60),
-          x = t.pos.x + Math.cos(a) * d,
-          z = t.pos.z + Math.sin(a) * d,
-          y = Math.max(groundHeight(x, z), this.world.sea.level);
-        if (Math.cos(a - this.rig.yaw) < front || y - t.pos.y > up || t.pos.y - y > down) continue;
-        if (up < 9 && ledge(t.pos, x, z, this.world.sea.level)) continue;
-        groundNormal(x, z, n);
-        if ((n.y > 0.8 || y > groundHeight(x, z) + 0.6) && !pushOut({ x, z }, 2.2, y, y + 3, out)) {
-          this.calling = { x, z, fx: x - Math.cos(bow) * 55, fz: z - Math.sin(bow) * 55, t: 0, a: bow };
-          return;
-        }
-      }
+      company = [...w.folk.list.map((o) => ({ ...at(o.root.position), r: 0.35 })), ...w.keepsakes.list.map((k) => ({ ...at(k.pos), r: 0.45 }))],
+      search = new Homing(at(t.pos), company, { ...at(this.camera.position), yaw: rig.yaw }, w.sea).plan(s.pos);
+    this.calling = { search, points: null, next: 1, speed: 4, wait: 0, bow: Math.abs(off) > 2.1 ? wind + Math.sign(off) * 2.1 : course };
   }
   /** The skiff on its way to the whistle. */
   comeAbout(dt) {
     const c = this.calling,
-      s = this.skiff;
-    c.t = Math.min(1, c.t + dt / (this.journey.gifts.has('whistle') ? 1.3 : 2.6));
-    const k = 1 - Math.pow(1 - c.t, 2.4),
-      x = c.fx + (c.x - c.fx) * k,
-      z = c.fz + (c.z - c.fz) * k;
-    s.heading = wrapAngle(c.a);
-    s.pos.set(x, Math.max(groundHeight(x, z), this.world.sea.surface(x, z) - 0.42), z);
+      { skiff: s, traveller: t } = this,
+      { sea, loose } = this.world;
+    if (!c.points) {
+      const { done, value: way } = c.search.next();
+      if (!done) return s.idle(dt, this.world.wind, sea);
+      if (!way) {
+        this.calling = null;
+        return this.hud.hint('No way through to here for the skiff.', 4);
+      }
+      c.points = way.points;
+      const [from, first] = way.points;
+      if (way.moved) s.place(from.x, from.z, Math.atan2(first.z - from.z, first.x - from.x));
+    }
+    const to = c.points[c.next];
+    if (to) {
+      let left = 0;
+      for (let k = c.next, a = s.pos; k < c.points.length; a = c.points[k++]) left += Math.hypot(c.points[k].x - a.x, c.points[k].z - a.z);
+      const dx = to.x - s.pos.x,
+        dz = to.z - s.pos.z,
+        d = Math.hypot(dx, dz) || 1e-3,
+        hers = Math.hypot(t.pos.x - s.pos.x, t.pos.z - s.pos.z),
+        blocked = hers < 3.1 && (t.pos.x - s.pos.x) * dx + (t.pos.z - s.pos.z) * dz > 0 && Math.abs(t.pos.y - s.pos.y) < 3;
+      // she has walked into its way: it holds off, and in the end it stays there
+      if (blocked && (c.wait += dt) > 1.5) c.next = c.points.length;
+      c.speed = blocked ? 0 : Math.min(c.speed + 22 * dt, this.journey.gifts.has('whistle') ? 55 : 36, 2 + Math.sqrt(26 * left));
+      const go = Math.min(d, c.speed * dt);
+      if (go === d) c.next++;
+      s.heading = wrapAngle(s.heading + wrapAngle(Math.atan2(dz, dx) - s.heading) * (1 - Math.exp(-7 * dt)));
+      s.pos.x += (dx / d) * go;
+      s.pos.z += (dz / d) * go;
+      loose.shove(s, 1.5, s.pos.y, s.pos.y + 2, 4, { x: 0, z: 0 });
+    } else {
+      // alongside: it swings its bow on to the course
+      const turn = wrapAngle(c.bow - s.heading);
+      s.heading = wrapAngle(s.heading + turn * (1 - Math.exp(-4 * dt)));
+      c.speed = 0;
+      if (Math.abs(turn) < 0.05) {
+        this.calling = null;
+        if (Math.hypot(t.pos.x - s.pos.x, t.pos.z - s.pos.z) > 11 || Math.abs(t.pos.y - s.pos.y) > 3)
+          this.hud.hint(`The skiff can come no nearer. It lies ${bearing(t.pos, s.pos)}.`, 5);
+      }
+    }
+    s.pos.y = Math.max(floorAt(s.pos.x, s.pos.z, groundHeight(s.pos.x, s.pos.z), 0.9), sea.surface(s.pos.x, s.pos.z) - 0.42);
     s.vel.set(0, 0, 0);
-    s.speed = (1 - c.t) * 24;
-    if (c.t >= 1) this.calling = null;
+    s.speed = c.speed;
   }
 
   /** Discovery, drowning wonders, and what the eye uncovers on the chart. */

@@ -2,7 +2,7 @@
 // Each is a handful of corners with weight; whatever corner touches the ground pushes back, and toppling follows from that.
 import * as THREE from 'three';
 import { groundNormal } from '../world/terrain.js';
-import { floorAt, pushOut } from './solids.js';
+import { floorAt } from './solids.js';
 import { pushShapes } from './shapes.js';
 
 const YARD = 8,
@@ -157,20 +157,14 @@ export class Loose {
   }
   /** Keep a body out of walls. */
   against(b) {
-    const y = b.pos.y;
-    for (const wall of [
-      () => pushOut(b.pos, b.r, y + b.low + 0.1, y + b.high, nudge),
-      () => pushShapes(b.pos, b.r * 0.9, [Math.max(0, b.low + b.r)], nudge),
-    ]) {
-      if (!wall()) continue;
-      b.pos.x += nudge.x;
-      b.pos.z += nudge.z;
-      const d = Math.hypot(nudge.x, nudge.z) || 1,
-        into = (b.vel.x * nudge.x + b.vel.z * nudge.z) / d;
-      if (into < 0) {
-        b.vel.x -= (1.3 * into * nudge.x) / d;
-        b.vel.z -= (1.3 * into * nudge.z) / d;
-      }
+    if (!pushShapes(b.pos, b.r * 0.9, [Math.max(0, b.low + b.r)], nudge)) return;
+    b.pos.x += nudge.x;
+    b.pos.z += nudge.z;
+    const d = Math.hypot(nudge.x, nudge.z) || 1,
+      into = (b.vel.x * nudge.x + b.vel.z * nudge.z) / d;
+    if (into < 0) {
+      b.vel.x -= (1.3 * into * nudge.x) / d;
+      b.vel.z -= (1.3 * into * nudge.z) / d;
     }
   }
   update(dt, sea) {

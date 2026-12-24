@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|rides|leaving|sound|solid|loose|talk|roofs|under|seen|whistle node tools/drive.mjs tools/mechanics.mjs`.
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -479,7 +479,8 @@ export default async ({ page, open, snap }) => {
         g.rig.yaw = g.route.heading(t.pos) + 0.6;
         run(0.3);
         tap('KeyR');
-        run(8); // long enough to see whether it slides away
+        run(30, () => !!(g.calling || g.whistled));
+        run(4); // long enough to see whether it slides away
         const s = g.skiff,
           a = Math.atan2(s.pos.z - t.pos.z, s.pos.x - t.pos.x);
         out.whistle.push({
@@ -504,7 +505,8 @@ export default async ({ page, open, snap }) => {
       hold('KeyW', 'Space');
       run(60, () => !t.grounded && !t.swimming);
       hold();
-      run(3);
+      run(0.1);
+      run(30, () => !!(g.calling || g.whistled));
       out.air = { far: +Math.hypot(g.skiff.pos.x - t.pos.x, g.skiff.pos.z - t.pos.z).toFixed(1), deed: g.deed()?.text };
       // the Mother Lamp's ramp, climbed askew: the railing holds a walker and lets a jump over
       const mother = w.lighthouses.list.find((l) => l.place.id === 'home');
@@ -848,7 +850,7 @@ export default async ({ page, open, snap }) => {
       out.lock.push(box.hidden, !paused());
       lost();
       out.lock.push(paused());
-      document.querySelector('#pause').click();
+      document.querySelector('#resume').click();
       // a keepsake's letter is put away with Esc too
       const k = g.world.keepsakes.list[2];
       g.openBox(k.place);
@@ -876,6 +878,289 @@ export default async ({ page, open, snap }) => {
     say('losing the mouse ends the talk first, and only then pauses', r.lock.every(Boolean), String(r.lock));
     say('Esc puts a letter away', r.letter && r.put);
     await snap('mech-talk');
+  }
+  if (part === 'roofs') {
+    // from above and from four sides, the first face met is always a face that is drawn: nothing is inside out
+    const r = await page.evaluate(async () => {
+      const T = await import('three'),
+        { PLACES } = await import(new URL('./src/places.js', location.href)),
+        g = longEbb.game,
+        meshes = [],
+        out = {};
+      g.world.scene.updateMatrixWorld(true);
+      g.world.scene.traverse((m) => {
+        if (!m.isMesh || m.isInstancedMesh || !m.visible || !m.material.isMeshLambertMaterial || m.geometry.index) return;
+        m.geometry.computeBoundingSphere();
+        const c = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld),
+          size = m.geometry.boundingSphere.radius;
+        if (size > 2 && size < 200) meshes.push({ m, c, size, both: m.material.side === T.DoubleSide });
+      });
+      const was = new Set(meshes.map((q) => q.m.material)),
+        sides = [...was].map((m) => [m, m.side]);
+      for (const m of was) m.side = T.DoubleSide;
+      const ray = new T.Raycaster(),
+        n = new T.Vector3(),
+        spots = [...PLACES.map((p) => [p.id, p.x, p.z, 56]), ['tenement', g.world.crab.pos.x, g.world.crab.pos.z, 22]];
+      for (const [id, px, pz, wide] of spots) {
+        const near = meshes.filter((q) => Math.hypot(q.c.x - px, q.c.z - pz) < q.size + wide),
+          o = (out[id] = { rays: 0, inside: 0, at: [] });
+        for (const d of [
+          [0, -1, 0],
+          [1, -0.7, 0],
+          [-1, -0.7, 0],
+          [0, -0.7, 1],
+          [0, -0.7, -1],
+        ]) {
+          const dir = new T.Vector3(...d).normalize();
+          for (let x = -wide; x <= wide; x += wide / 14)
+            for (let z = -wide; z <= wide; z += wide / 14) {
+              const at = new T.Vector3(px + x + 0.13, ground(px + x, pz + z) + 3, pz + z + 0.17);
+              ray.set(at.clone().addScaledVector(dir, -90), dir);
+              const hit = ray.intersectObjects(
+                near.map((q) => q.m),
+                false,
+              )[0];
+              if (!hit) continue;
+              o.rays++;
+              const q = near.find((k) => k.m === hit.object);
+              if (q.both || n.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).dot(dir) < 0.02) continue;
+              o.inside++;
+              if (o.at.length < 4) o.at.push([hit.point.x - px, hit.point.y - ground(px, pz), hit.point.z - pz].map((v) => v.toFixed(0)).join(','));
+            }
+        }
+      }
+      for (const [m, side] of sides) m.side = side;
+      return out;
+    });
+    for (const [id, o] of Object.entries(r)) say(`no roof or wall is inside out at ${id}`, o.inside === 0, JSON.stringify(o));
+  }
+  if (part === 'under') {
+    // walk the edge of everything: whatever stops her has to be drawn
+    const r = await page.evaluate(async () => {
+      const { pushShapes } = await import(new URL('./src/play/shapes.js', location.href)),
+        { WALK } = await import(new URL('./src/config.js', location.href)),
+        g = longEbb.game,
+        t = g.traveller,
+        o = { x: 0, z: 0 },
+        out = { ramp: [], unseen: [], stops: 0, walked: 0 },
+        { HOME, PLACES } = await import(new URL('./src/places.js', location.href));
+      g.skiff.place(900, 900, 0);
+      t.riding = false;
+      // straight under the Mother Lamp's ramp, from both sides, all along it
+      for (let z = -29; z <= -10; z += 0.5)
+        for (const s of [-1, 1]) {
+          t.place(HOME.x + s * 4.5, HOME.z + z);
+          const y = t.pos.y;
+          for (let k = 0; k < 130; k++) t.update(1 / 60, { x: -s, z: 0, run: false }, g.world.wind, g.world.sea, null);
+          const under = ground(HOME.x, HOME.z) + ((z + 29.5) / 21) * 12.1 - 0.4 - ground(HOME.x, HOME.z + z);
+          out.ramp.push({ z, s, room: +under.toFixed(1), through: (t.pos.x - HOME.x) * -s > 2.5 && Math.abs(t.pos.y - y) < 1.5 });
+        }
+      // and across every place on straight lines: where she is held, something must be there to see
+      for (const p of PLACES)
+        for (let k = 0; k < 44; k++) {
+          const a = k * 0.72,
+            off = ((k % 11) - 5) * 7,
+            wish = { x: Math.cos(a), z: Math.sin(a), run: false };
+          t.place(p.x - wish.x * 45 - wish.z * off, p.z - wish.z * 45 + wish.x * off);
+          t.gliding = false;
+          for (let c = 0; c < 900; c++) {
+            const x = t.pos.x,
+              z = t.pos.z;
+            t.update(1 / 30, wish, g.world.wind, g.world.sea, null);
+            out.walked++;
+            if (c < 20 || !t.grounded) continue;
+            const got = (t.pos.x - x) * wish.x + (t.pos.z - z) * wish.z;
+            if (got > 0.02) continue;
+            out.stops++;
+            const slope = [0.4, 0.8, 1.2].some((d) => ground(t.pos.x + wish.x * d, t.pos.z + wish.z * d) - t.pos.y > d * 0.6),
+              company = [...t.company()].some((q) => Math.hypot(q.x - t.pos.x, q.z - t.pos.z) < q.r + 1),
+              crate = [...g.world.loose.near(t.pos.x, t.pos.z)].some((b) => Math.hypot(b.pos.x - t.pos.x, b.pos.z - t.pos.z) < b.r + 1);
+            if (!slope && !company && !crate && !pushShapes(t.pos, WALK.radius + 0.35, [0.2, 0.6, 1, 1.4, 1.75], o))
+              out.unseen.push(
+                `${p.id} ${(t.pos.x - p.x).toFixed(0)},${(t.pos.y - ground(t.pos.x, t.pos.z)).toFixed(1)},${(t.pos.z - p.z).toFixed(0)}`,
+              );
+            break;
+          }
+        }
+      return out;
+    });
+    const fits = r.ramp.filter((o) => o.room > 2.4),
+      tight = r.ramp.filter((o) => o.room < 1.2);
+    say(
+      'she walks under the ramp wherever she fits',
+      fits.length > 20 && fits.every((o) => o.through),
+      `${fits.filter((o) => o.through).length}/${fits.length} ${JSON.stringify(fits.filter((o) => !o.through).slice(0, 3))}`,
+    );
+    say(
+      'and is stopped where it comes down too low',
+      tight.length && tight.every((o) => !o.through),
+      `${tight.filter((o) => !o.through).length}/${tight.length}`,
+    );
+    say('nothing unseen stops her', r.stops > 100 && !r.unseen.length, `${r.stops} stops on ${r.walked} steps ${r.unseen.slice(0, 8).join(' | ')}`);
+  }
+  if (part === 'seen') {
+    // the whole climb of every tower with the eye wherever a player may hold it: how much of her is left in the picture
+    const r = await page.evaluate(async () => {
+      const T = await import('three'),
+        g = longEbb.game,
+        t = g.traveller,
+        { renderer } = longEbb,
+        W = 240,
+        H = 135,
+        shot = new T.WebGLRenderTarget(W, H),
+        px = new Uint8Array(W * H * 4),
+        pink = new T.MeshBasicMaterial({ color: '#ff00ff', side: T.DoubleSide }),
+        mine = [],
+        others = [],
+        out = [];
+      t.model.root.traverse((m) => m.isMesh && mine.push([m, m.material]));
+      const count = () => {
+        renderer.setRenderTarget(shot);
+        renderer.render(g.world.scene, g.camera);
+        renderer.readRenderTargetPixels(shot, 0, 0, W, H, px);
+        renderer.setRenderTarget(null);
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] < 60 && px[i + 2] > 200) n++;
+        return n;
+      };
+      for (const l of g.world.lighthouses.list.filter((q) => q.place.gate)) {
+        const p = l.place,
+          o = { id: p.id, looks: 0, hidden: [], least: 1 };
+        const rise = l.top - l.y,
+          last = l.stairAngle + (rise / 6.4) * Math.PI * 2;
+        for (const up of [1, 3, 5, rise - 7, rise - 5, rise - 4, rise - 3, rise - 2.2, rise - 1.5, rise - 0.8, rise - 0.1])
+          for (const turn of [0, 0.7, -0.7])
+            for (const pitch of [0.16, 0.5]) {
+              const a = last - ((rise - up) / 6.4) * Math.PI * 2;
+              t.riding = false;
+              t.place(p.x + Math.cos(a) * (l.R + 1.2), p.z + Math.sin(a) * (l.R + 1.2));
+              t.pos.y = l.y + up;
+              g.rig.reach = undefined;
+              g.rig.focus.set(t.pos.x, t.pos.y + 1.55, t.pos.z);
+              run(0.5, () => {
+                g.rig.yaw = a + Math.PI / 2 + turn;
+                g.rig.pitch = pitch;
+              });
+              for (const [m] of mine) m.material = pink;
+              const seen = count();
+              others.length = 0;
+              g.world.scene.traverse((m) => {
+                if (m.isMesh && m.visible && !mine.some(([q]) => q === m)) others.push(m);
+              });
+              for (const m of others) m.visible = false;
+              const whole = count();
+              for (const m of others) m.visible = true;
+              for (const [m, was] of mine) m.material = was;
+              if (whole < 30) continue;
+              o.looks++;
+              const part = seen / whole;
+              o.least = Math.min(o.least, +part.toFixed(2));
+              if (part < 0.6) o.hidden.push(`${(rise - up).toFixed(1)} below, turn ${turn}, pitch ${pitch}: ${part.toFixed(2)}`);
+            }
+        out.push(o);
+      }
+      return out;
+    });
+    for (const o of r)
+      say(
+        `she is in sight all the way up ${o.id}`,
+        o.looks > 50 && !o.hidden.length,
+        `${o.looks} looks, least ${o.least} ${o.hidden.slice(0, 5).join(' | ')}`,
+      );
+  }
+  if (part === 'whistle') {
+    // from inside, behind and on top of everything, on dry floor and at the fifth tide: no part of the way may lie in a wall
+    const r = await page.evaluate(async () => {
+      const { pushShapes } = await import(new URL('./src/play/shapes.js', location.href)),
+        { pushOut } = await import(new URL('./src/play/solids.js', location.href)),
+        { HOME, PLACES } = await import(new URL('./src/places.js', location.href)),
+        g = longEbb.game,
+        t = g.traveller,
+        s = g.skiff,
+        o = { x: 0, z: 0 },
+        out = [];
+      const call = (tide, name, x, z, y, from) => {
+        const q = { tide, name, touched: 0, jumps: 0, pushed: 0 };
+        // left where a skiff can be left: not inside a house, and afloat where there is water
+        for (let k = 0; k < 40 && pushOut({ x: from[0], z: from[1] }, 1.7, ground(...from), ground(...from) + 2, o); k++)
+          from = [from[0] + 1.5, from[1]];
+        s.place(from[0], from[1], 1);
+        s.pos.y = Math.max(s.pos.y, g.world.sea.level - 0.4);
+        t.riding = false;
+        t.place(x, z);
+        if (y !== undefined) t.pos.y = y;
+        t.vel.set(0, 0, 0);
+        run(0.6);
+        g.rig.yaw = Math.atan2(z - from[1], x - from[0]);
+        run(0.1);
+        const her = t.pos.clone(),
+          start = s.pos.clone(),
+          seen = !g.calling && Math.hypot(start.x - her.x, start.z - her.z) < 240;
+        tap('KeyR');
+        run(1 / 60);
+        q.moved = Math.round(Math.hypot(s.pos.x - start.x, s.pos.z - start.z));
+        if (seen && q.moved > 3) q.jumps++;
+        let last = s.pos.clone();
+        q.s = +run(24, () => {
+          if (g.calling?.points) {
+            if (pushShapes(s.pos, 1.1, [1.7], o) && Math.hypot(o.x, o.z) > 0.12) q.touched++;
+            if (Math.hypot(s.pos.x - last.x, s.pos.z - last.z) > 1 && Math.hypot(last.x - t.pos.x, last.z - t.pos.z) < 240) q.jumps++;
+          }
+          last = s.pos.clone();
+          return !!(g.calling || g.whistled);
+        }).toFixed(1);
+        q.pushed = +Math.hypot(t.pos.x - her.x, t.pos.z - her.z).toFixed(1);
+        q.far = +Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z).toFixed(1);
+        q.up = +(t.pos.y - s.pos.y).toFixed(1);
+        q.lies = [s.pos.x, s.pos.z].map((v) => v.toFixed(0)).join(',');
+        const rest = s.pos.clone();
+        run(2);
+        q.slid = +s.pos.distanceTo(rest).toFixed(1);
+        // and it is not held there: she boards, and it sails
+        t.riding = true;
+        let best = 0;
+        for (const k of ['KeyW', 'KeyS']) {
+          hold(k);
+          run(3, () => void (best = Math.max(best, Math.hypot(s.pos.x - rest.x, s.pos.z - rest.z))));
+        }
+        hold();
+        q.freed = +best.toFixed(1);
+        t.riding = false;
+        out.push(q);
+      };
+      for (const tide of [0, 5]) {
+        for (let k = 0; k < tide; k++) g.journey.places[['penny', 'marrow', 'stilt', 'tooth', 'candle'][k]].lit = true;
+        g.world.sea.setStep(tide, true);
+        run(0.1);
+        const round = (id, x, z, r, y) => {
+          for (const a of [0.4, 2.5, 4.6])
+            call(tide, id, x + Math.cos(a) * r, z + Math.sin(a) * r, y, [x - Math.cos(a) * (r + 32), z - Math.sin(a) * (r + 32)]);
+        };
+        for (const l of g.world.lighthouses.list) {
+          round(`behind ${l.place.id}`, l.place.x, l.place.z, l.R + 6);
+          call(tide, `on top of ${l.place.id}`, l.place.x + l.rim - 1, l.place.z, l.top, [l.place.x - 40, l.place.z - 20]);
+        }
+        for (const a of [0.2, 1.1, 2.4, 3.6, 5])
+          call(tide, 'among the cottages', HOME.x + Math.cos(a) * 40, HOME.z + Math.sin(a) * 40, undefined, [
+            HOME.x - Math.cos(a) * 44,
+            HOME.z - Math.sin(a) * 44,
+          ]);
+        call(tide, 'under the ramp', HOME.x, HOME.z - 14, undefined, [HOME.x + 20, HOME.z - 60]);
+        call(tide, 'by the pier', HOME.x + 48, HOME.z - 56, undefined, [HOME.x - 20, HOME.z - 60]);
+        for (const p of PLACES.filter((q) => q.kind === 'wonder')) round(p.id, p.x, p.z, 26);
+        call(tide, 'from across the world', 300, 480, undefined, [-600, -500]);
+      }
+      return out;
+    });
+    const bad = (f) => r.filter((o) => !f(o)).map((o) => JSON.stringify(o)),
+      rule = (name, f) => say(name, !bad(f).length, `${r.length - bad(f).length}/${r.length} ${bad(f).slice(0, 4).join(' ')}`);
+    rule('no part of its way lies in a wall', (o) => !o.touched);
+    rule('it never leaps while it can be seen', (o) => !o.jumps);
+    rule('it does not push her', (o) => o.pushed < 0.3 || /top|among/.test(o.name));
+    rule('it comes to a stop and stays', (o) => o.s < 23 && o.slid < 2.5);
+    rule('it can be sailed away again', (o) => o.freed > 4);
+    const near = r.filter((o) => o.far < 11 && Math.abs(o.up) < 4).length;
+    say('mostly right beside her', near > r.length * 0.7, `${near}/${r.length}, longest ${Math.max(...r.map((o) => o.s))} s`);
   }
   if (part === 'loose') {
     const r = await page.evaluate(() => {

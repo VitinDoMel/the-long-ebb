@@ -276,7 +276,7 @@ export class Lighthouses {
     const levels = H / PITCH,
       a0 = 0.6 + i,
       end = a0 + levels * TAU,
-      gap = 0.36 * TAU;
+      gap = 0.46 * TAU; // the last steps come up in the open: nearly half a turn without boards overhead
     f.tube(STONE, 0, -3, 0, R + STAIR + 1.6, R + STAIR + 0.7, 3.12, 16);
     towerBody(f, place, R, H - 0.06, a0 - 0.14); // its cap just under the gallery boards
     windingStair(f, R, H, a0);

@@ -1,7 +1,7 @@
 // Moving on foot: running with weight, jumping, sliding off cliffs, swimming, and gliding on an open cloak.
 import * as THREE from 'three';
 import { WALK } from '../config.js';
-import { floorAt, pushOut } from './solids.js';
+import { floorAt } from './solids.js';
 import { ceilingAt, pushShapes, topAt } from './shapes.js';
 import { groundNormal } from '../world/terrain.js';
 import { ease, wrapAngle, clamp } from '../kit/random.js';
@@ -137,7 +137,6 @@ export class Traveller {
       p.x += (v.x * dt) / strides;
       p.z += (v.z * dt) / strides;
       if (this.loose?.shove(this, WALK.radius, p.y, p.y + WALK.height, 1, nudge)) this.yieldTo(nudge);
-      if (pushOut(p, WALK.radius, p.y, p.y + WALK.height, nudge)) this.yieldTo(nudge);
       if (pushShapes(p, WALK.radius, CHEST, nudge)) this.yieldTo(nudge);
       for (const o of this.company()) {
         const dx = p.x - o.x,

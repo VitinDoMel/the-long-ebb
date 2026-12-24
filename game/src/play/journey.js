@@ -18,6 +18,7 @@ export class Journey {
     this.crabMet = false;
     this.said = {}; // how many times each person has been listened to
     this.done = false;
+    this.guided = true; // lights to every lamp; otherwise only to the first
     this.boarded = false;
     this.taught = [];
     this.bellsMet = false;
@@ -96,7 +97,10 @@ export class Journey {
         title: `Wake ${aim.name}`,
         text: `Gather ${cost - this.lumens} more lumen${cost - this.lumens > 1 ? 's' : ''}: the blue drops on the compass`,
       };
-    return { title: `Wake ${aim.name}`, text: 'Follow the lights, climb the stair, light the lamp' };
+    return {
+      title: `Wake ${aim.name}`,
+      text: this.guided || !this.lit ? 'Follow the lights, climb the stair, light the lamp' : 'Find the tower, climb the stair, light the lamp',
+    };
   }
   save(extra) {
     if (extra) this.extra = extra();
@@ -116,6 +120,7 @@ export class Journey {
           said: this.said,
           done: this.done,
           boarded: this.boarded,
+          guided: this.guided,
           taught: this.taught,
           folk: this.folk,
           extra: this.extra,

@@ -12,6 +12,7 @@ export class Sound {
     this.beat = 0;
     this.next = 0;
     this.voices = 0;
+    this.levels = { master: 1, music: 1, effects: 1, ambience: 1 };
   }
   start() {
     if (this.ctx) {
@@ -22,7 +23,6 @@ export class Sound {
     if (!Audio) return;
     const c = (this.ctx = new Audio());
     this.out = c.createGain();
-    this.out.gain.value = this.muted ? 0 : 0.8;
     const squeeze = c.createDynamicsCompressor();
     this.end = c.createGain(); // the last thing before the speakers, with a little room left above the loudest splash
     this.end.gain.value = 0.84;
@@ -43,8 +43,18 @@ export class Sound {
     this.hall.connect(wet);
     wet.connect(this.out);
     this.hymn = c.createGain(); // the homecoming's tune, on its own fader
-    this.hymn.connect(this.out);
-    this.hymn.connect(this.hall);
+    // three faders, each for what goes straight out and for what goes round the hall first
+    this.faders = {};
+    for (const name of ['music', 'effects', 'ambience']) {
+      const dry = c.createGain(),
+        send = c.createGain();
+      dry.connect(this.out);
+      send.connect(this.hall);
+      this.faders[name] = { dry, send };
+    }
+    this.hymn.connect(this.faders.music.dry);
+    this.hymn.connect(this.faders.music.send);
+    this.mix(this.levels, 0);
     this.rest = 0; // the harp keeps silent until then
     const noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate),
       n = noise.getChannelData(0);
@@ -54,7 +64,7 @@ export class Sound {
       n[i] = brown * 3.2 + (Math.random() * 2 - 1) * 0.12;
     }
     this.noise = noise;
-    const bed = (type, freq, q) => {
+    const bed = (type, freq, q, on) => {
       const s = c.createBufferSource(),
         f = c.createBiquadFilter(),
         g = c.createGain();
@@ -67,20 +77,35 @@ export class Sound {
       g.gain.value = 0;
       s.connect(f);
       f.connect(g);
-      g.connect(this.out);
+      g.connect(this.faders[on].dry);
       s.start(0, Math.random() * 2);
       return { f, g };
     };
-    this.wind = bed('bandpass', 420, 0.9);
-    this.roll = bed('lowpass', 210, 1.4);
-    this.surf = bed('bandpass', 760, 0.5);
+    this.wind = bed('bandpass', 420, 0.9, 'ambience');
+    this.roll = bed('lowpass', 210, 1.4, 'effects');
+    this.surf = bed('bandpass', 760, 0.5, 'ambience');
     this.next = c.currentTime + 0.6;
   }
   mute(on) {
     this.muted = on;
-    if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 0.8, this.ctx.currentTime, 0.1);
+    this.mix();
   }
-  tone(freq, { type = 'sine', at = 0, len = 1, vol = 0.15, attack = 0.01, slide = 0, hall = 0.6, to = null } = {}) {
+  /** Set the faders, each 0 to 1; squared, because that is how ears count. */
+  mix(levels = {}, soft = 0.08) {
+    Object.assign(this.levels, levels);
+    if (!this.ctx) return;
+    const set = ({ gain }, v) => (soft ? gain.setTargetAtTime(v, this.ctx.currentTime, soft) : (gain.value = v));
+    set(this.out, this.muted ? 0 : 0.8 * this.levels.master ** 2);
+    for (const [name, { dry, send }] of Object.entries(this.faders)) for (const g of [dry, send]) set(g, this.levels[name] ** 2);
+  }
+  /** A few notes to set a fader by. */
+  sample(name) {
+    if (!this.ctx || this.ctx.currentTime < (this.heard ?? 0)) return;
+    this.heard = this.ctx.currentTime + 0.3;
+    if (name === 'music') [220, 293.66, 440].forEach((f, i) => this.tone(f, { at: i * 0.16, len: 1.6, vol: 0.09, type: 'triangle', on: 'music' }));
+    else if (name === 'effects' || name === 'master') this.play('lumen');
+  }
+  tone(freq, { type = 'sine', at = 0, len = 1, vol = 0.15, attack = 0.01, slide = 0, hall = 0.6, on = 'effects', to = null } = {}) {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime + at,
@@ -93,12 +118,12 @@ export class Sound {
     g.gain.exponentialRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g);
-    g.connect(to ?? this.out);
+    g.connect(to ?? this.faders[on].dry);
     if (hall && !to) {
       const h = c.createGain();
       h.gain.value = hall;
       g.connect(h);
-      h.connect(this.hall);
+      h.connect(this.faders[on].send);
     }
     o.start(t);
     o.stop(t + len + 0.05);
@@ -118,17 +143,17 @@ export class Sound {
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     s.connect(f);
     f.connect(g);
-    g.connect(this.out);
+    g.connect(this.faders.effects.dry);
     s.start(t, Math.random() * 2, len + 0.1);
   }
-  bell(freq, vol = 0.16) {
+  bell(freq, vol = 0.16, on = 'effects') {
     [
       [1, 1, 4.5],
       [2.01, 0.6, 3.2],
       [2.77, 0.42, 2.3],
       [5.2, 0.2, 1.1],
       [0.5, 0.5, 5.5],
-    ].forEach(([m, v, l]) => this.tone(freq * m, { len: l, vol: vol * v, attack: 0.004, hall: 1 }));
+    ].forEach(([m, v, l]) => this.tone(freq * m, { len: l, vol: vol * v, attack: 0.004, hall: 1, on }));
   }
   /** The note of one moon bell, 0 to 6, with the soft thump of being thrown. */
   moonBell(i) {
@@ -179,8 +204,8 @@ export class Sound {
     else if (name === 'peal') MOON.forEach((f, i) => this.tone(f * 2, { at: 0.35 + i * 0.09, len: 2.6, vol: 0.075, attack: 0.006, hall: 1 }));
     else if (name === 'whale')
       [0, 3.1, 6.4].forEach((at, i) => {
-        this.tone([110, 146.8, 98][i], { at, len: 2.8, vol: 0.17, attack: 0.7, slide: [70, -50, 95][i], hall: 1 });
-        this.tone([220, 293.7, 196][i], { at: at + 0.1, len: 2.4, vol: 0.05, attack: 0.8, slide: [150, -90, 190][i], hall: 1 });
+        this.tone([110, 146.8, 98][i], { at, len: 2.8, vol: 0.17, attack: 0.7, slide: [70, -50, 95][i], hall: 1, on: 'ambience' });
+        this.tone([220, 293.7, 196][i], { at: at + 0.1, len: 2.4, vol: 0.05, attack: 0.8, slide: [150, -90, 190][i], hall: 1, on: 'ambience' });
       });
     else if (name === 'whale-splash') {
       this.puff(110, 1.1, 1);
@@ -191,7 +216,7 @@ export class Sound {
       to.gain.setValueAtTime(1, this.ctx.currentTime);
       this.rest = this.ctx.currentTime + 28;
       // the harp's four roots, gathered into one slow hymn: each bar opens on a bell and the tune climbs home
-      this.bell(73.4, 0.26);
+      this.bell(73.4, 0.26, 'music');
       [
         [73.4, 220, 293.7, 370],
         [98, 246.9, 293.7, 392],
@@ -232,8 +257,9 @@ export class Sound {
     set(this.roll.f.frequency, 120 + s.speed * 9);
     set(this.surf.g.gain, clamp(s.shore, 0, 1) * (0.1 + 0.07 * Math.sin(t * 0.7)) + (s.water && s.riding ? clamp(s.speed / 30, 0, 1) * 0.2 : 0));
     if (s.bells > 0 && Math.random() < dt * 0.55 * s.bells)
-      this.bell([196, 220, 261.6, 293.7, 174.6][(Math.random() * 5) | 0], 0.05 + 0.09 * s.bells * Math.random());
+      this.bell([196, 220, 261.6, 293.7, 174.6][(Math.random() * 5) | 0], 0.05 + 0.09 * s.bells * Math.random(), 'ambience');
     this.next = Math.max(this.next, this.rest);
+    const on = 'music';
     while (this.next < t + 0.3) {
       const at = Math.max(0, this.next - t),
         bar = this.beat >> 3,
@@ -241,14 +267,14 @@ export class Sound {
         pos = this.beat & 7,
         sparse = 0.34 + s.lit * 0.055 + (s.riding ? clamp(s.speed / 70, 0, 0.3) : 0);
       if (pos === 0) {
-        this.tone(root, { at, len: 6, vol: 0.075, attack: 1.2, type: 'triangle', hall: 0.7 });
-        this.tone(root * 1.5, { at, len: 6, vol: 0.035, attack: 1.8, hall: 0.8 });
-        if (s.lit > 1) this.tone(root * 4, { at, len: 6, vol: 0.017, attack: 2.2, type: 'sawtooth', hall: 1 });
+        this.tone(root, { at, len: 6, vol: 0.075, attack: 1.2, type: 'triangle', hall: 0.7, on });
+        this.tone(root * 1.5, { at, len: 6, vol: 0.035, attack: 1.8, hall: 0.8, on });
+        if (s.lit > 1) this.tone(root * 4, { at, len: 6, vol: 0.017, attack: 2.2, type: 'sawtooth', hall: 1, on });
       }
       if (Math.random() < sparse * (pos % 2 ? 0.6 : 1)) {
         const f = SCALE[clamp((Math.abs(Math.sin(this.beat * 1.7 + bar)) * 8 + Math.random() * 3) | 0, 0, 10)] * (s.night ? 0.5 : 1);
-        this.tone(f, { at, len: 1.9, vol: 0.062, attack: 0.006, type: 'triangle', hall: 0.9 });
-        if (s.lit > 3 && Math.random() < 0.4) this.tone(f * 2, { at: at + 0.18, len: 1.4, vol: 0.025, hall: 1 });
+        this.tone(f, { at, len: 1.9, vol: 0.062, attack: 0.006, type: 'triangle', hall: 0.9, on });
+        if (s.lit > 3 && Math.random() < 0.4) this.tone(f * 2, { at: at + 0.18, len: 1.4, vol: 0.025, hall: 1, on });
       }
       this.beat++;
       this.next += s.night ? 0.44 : 0.36;

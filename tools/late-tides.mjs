@@ -112,7 +112,7 @@ export default async ({ page, open, snap }) => {
     }, tide),
   );
   await open('');
-  console.log('resume offered', await page.evaluate(() => !document.querySelector('#resume').hidden));
+  console.log('resume offered', await page.evaluate(() => Boolean(document.querySelector('#resume'))));
   await page.click('#resume');
   await page.waitForTimeout(600);
   console.log(

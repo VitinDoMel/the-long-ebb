@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { groundHeight } from '../world/terrain.js';
 import { pushOut } from '../play/solids.js';
+import { air } from '../world/atmosphere.js';
+import { settings } from './settings.js';
 import { ease, clamp, wrapAngle, lerp } from '../kit/random.js';
 
 const off = { x: 0, z: 0 };
@@ -22,13 +24,16 @@ export class CameraRig {
   }
   look(dx, dy, speed = 1) {
     if (dx || dy) this.idle = 0;
+    speed *= settings.mouse;
     this.yaw = wrapAngle(this.yaw + dx * 0.0023 * speed);
-    this.pitch = clamp(this.pitch + dy * 0.002 * speed, -0.75, 1.15);
+    this.pitch = clamp(this.pitch + dy * 0.002 * speed * (settings.invert ? -1 : 1), -0.75, 1.15);
   }
   /** who: { pos, heading, speed, riding, carried, gliding, swimming, aiming } */
   update(dt, who, sea, time) {
     this.idle += dt;
     const c = this.camera;
+    // boards, steps and railings that come between the eye and Oona open up round her
+    air.uHer.value.set(who.pos.x, who.pos.y + 1, who.pos.z, this.scene || who.riding || who.aiming ? 0 : 1);
     if (this.scene) {
       this.scene(c, dt, time);
       c.updateProjectionMatrix();
@@ -54,7 +59,7 @@ export class CameraRig {
         x = this.focus.x - dir[0] * d,
         y = this.focus.y - dir[1] * d,
         z = this.focus.z - dir[2] * d;
-      if (y < Math.max(groundHeight(x, z), sea.level) + 0.45 || (!who.aiming && pushOut({ x, z }, 0.3, y, y + 0.2, off))) {
+      if (y < Math.max(groundHeight(x, z), sea.level) + 0.45 || (!who.aiming && pushOut({ x, z }, 0.3, y, y + 0.2, off, false))) {
         reach = Math.max(1.1, ((k - 1) / 8) * this.dist);
         break;
       }

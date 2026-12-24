@@ -20,8 +20,14 @@ export class Quality {
   }
   /** Give each frame's real length; a second and a half of late ones costs a step. */
   watch(seconds) {
+    if (this.fixed) return;
     this.lateness = seconds > LATE ? this.lateness + Math.min(seconds, 0.3) : Math.max(0, this.lateness - seconds * 0.5);
     if (this.lateness > 1.5 && this.level < STEPS.length - 1) this.set(this.level + 1);
+  }
+  /** What the player asked for: a step to stay on, or -1 to find one. */
+  choose(level) {
+    this.fixed = level >= 0;
+    this.set(Math.max(0, level));
   }
   set(level) {
     this.level = level;

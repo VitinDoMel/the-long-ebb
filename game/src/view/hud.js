@@ -6,17 +6,6 @@ import { shelf } from '../play/homecoming.js';
 import { wrapAngle, clamp } from '../kit/random.js';
 
 const $ = (s) => document.querySelector(s);
-const KEYS = [
-  ['W A S D', 'walk, or trim the sail and steer'],
-  ['Mouse', 'look around'],
-  ['Shift', 'run'],
-  ['Space', 'jump; hold in the air to glide; hop the skiff'],
-  ['E', 'board, light, take, talk'],
-  ['Right mouse', 'raise the spyglass'],
-  ['M', 'open the chart and plot a course'],
-  ['R', 'whistle for the skiff'],
-  ['N', 'mute'],
-];
 const FACING = [
   ['N', -Math.PI / 2],
   ['E', 0],
@@ -26,9 +15,6 @@ const FACING = [
 
 export class Hud {
   constructor() {
-    const keys = KEYS.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('');
-    $('#controls').innerHTML = keys;
-    $('#pause dl').innerHTML = keys;
     $('#lamps').innerHTML = LIGHTS.map(() => '<i></i>').join('') + '<i class="mother"></i>';
     this.text = new Map();
     this.bannerFor = 0;

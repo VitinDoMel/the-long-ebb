@@ -165,6 +165,15 @@ export class Forge {
     }
     return this;
   }
+  /** A pitched roof, ridge along z: both slopes face the sky, and the eaves are seen from below as well. */
+  gable(paint, w, d, eaves, ridge) {
+    const ends = [d / 2, -d / 2].map((z) => [
+      [-w / 2, eaves, z],
+      [0, ridge, z],
+      [w / 2, eaves, z],
+    ]);
+    return this.on('double', () => this.loft(ends, () => paint));
+  }
   /** A boat hull, bow toward -z: length, beam, depth, sheer. Painted in bands from keel to rail. */
   hull(l, w, h, paints, sheer = 0.25, stern = 0.72, n = 14) {
     const sections = [],
@@ -190,8 +199,10 @@ export class Forge {
       this.loft(sections, (r, i) => paints[Math.min(ribs - 1, Math.floor(Math.abs(i + 0.5 - ribs)))]),
     );
     const last = sections.at(-1);
-    for (let i = 0; i < ribs; i++)
-      this.quad(paints[Math.min(ribs - 1, ribs - 1 - i)], last[i], last[i + 1], last[2 * ribs - 1 - i], last[2 * ribs - i]);
+    this.on('double', () => {
+      for (let i = 0; i < ribs; i++)
+        this.quad(paints[Math.min(ribs - 1, ribs - 1 - i)], last[i], last[i + 1], last[2 * ribs - 1 - i], last[2 * ribs - i]);
+    });
     return this;
   }
   /** Take in everything another forge has made. */
