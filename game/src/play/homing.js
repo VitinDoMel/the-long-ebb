@@ -123,10 +123,11 @@ export class Homing {
     const { who, eye } = this,
       d = Math.hypot(x - who.x, z - who.z),
       up = Math.abs(y - who.y),
+      steep = y > who.y ? 4 : 1.6, // down to it she can always get, up a rock face she cannot
       ahead = Math.cos(Math.atan2(z - who.z, x - who.x) - eye.yaw);
     return (
       Math.abs(d - 5) +
-      (up > 2 ? up * 2 : 0) +
+      (up > 2 ? up * steep : 0) +
       (d < 9 ? (1 - ahead) * 2.2 : 5) +
       (up <= 2 && this.stepped(x, z) ? 12 : 0) +
       (this.tilted(x, z) ? 6 : 0)

@@ -401,14 +401,18 @@ export default async ({ page, open, snap }) => {
           hold();
           r.down = t.pos.y < goal.top - 5;
           run(0.3);
-          tap('KeyR');
-          run(0.1);
-          run(40, () => !!(g.calling || g.whistled));
-          r.steps = +run(12, () => {
-            toward(g.skiff.pos);
-            hold('KeyW');
-            return g.deed()?.text !== 'Board the skiff';
-          }).toFixed(1);
+          // out of reach where it first lay? Then she whistles again from where she stands now, as anyone would
+          for (r.calls = 0, r.steps = 0; r.calls < 2 && g.deed()?.text !== 'Board the skiff'; r.calls++) {
+            hold();
+            tap('KeyR');
+            run(0.1);
+            run(40, () => !!(g.calling || g.whistled));
+            r.steps += +run(12, () => {
+              toward(g.skiff.pos);
+              hold('KeyW');
+              return g.deed()?.text !== 'Board the skiff';
+            }).toFixed(1);
+          }
           hold();
           r.boat = g.deed()?.text ?? '';
           if (r.boat !== 'Board the skiff')

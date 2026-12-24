@@ -39,7 +39,8 @@ const POINTS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west
 function bearing(from, to) {
   const x = to.x - from.x,
     z = to.z - from.z,
-    m = Math.max(1, Math.round(Math.hypot(x, z) / 100)) * 100;
+    far = Math.hypot(x, z),
+    m = far < 95 ? Math.max(1, Math.round(far / 10)) * 10 : Math.round(far / 100) * 100;
   return `${m < 1000 ? `${m} metres` : `${m / 1000} km`} to the ${POINTS[(Math.round(Math.atan2(z, x) / (Math.PI / 4)) + 8) % 8]}`;
 }
 /** Lights of the course to touch in a row before one gives up a lumen, and how many lumens they hold between two lamps. */
@@ -459,7 +460,7 @@ export class Game {
       boat = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
     if (one && !(boat < 6.5 && (!one.warns || boat < one.pos.distanceTo(p))))
       return { text: `${one.warns ? 'Warn' : 'Talk to'} ${one.name}`, run: () => this.speak(one) };
-    if (boat < 6.5 && Math.abs(s.pos.y - p.y) < 3.5) return { text: 'Board the skiff', run: () => this.board() };
+    if (this.alongside()) return { text: 'Board the skiff', run: () => this.board() };
     return null;
   }
   /** Step into the skiff. */
@@ -704,11 +705,17 @@ export class Game {
       );
     };
   }
+  /** Is the skiff near enough to step aboard? If not, a whistle brings it. */
+  alongside() {
+    const a = this.skiff.pos,
+      b = this.traveller.pos;
+    return Math.hypot(a.x - b.x, a.z - b.z) < 6.5 && Math.abs(a.y - b.y) < 3.5;
+  }
   /** Call the skiff. Whistled for in the air, it waits to see where she lands. */
   whistle() {
     const t = this.traveller,
       s = this.skiff;
-    if (Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z) < 9 && Math.abs(s.pos.y - t.pos.y) < 6) return;
+    if (this.alongside()) return;
     this.sound.play('whistle');
     if (s.adrift) return this.hud.hint('No answer. The skiff is adrift, and will have to be fetched.', 5);
     this.whistled = true;
@@ -764,8 +771,13 @@ export class Game {
       c.speed = 0;
       if (Math.abs(turn) < 0.05) {
         this.calling = null;
-        if (Math.hypot(t.pos.x - s.pos.x, t.pos.z - s.pos.z) > 11 || Math.abs(t.pos.y - s.pos.y) > 3)
-          this.hud.hint(`The skiff can come no nearer. It lies ${bearing(t.pos, s.pos)}.`, 5);
+        const off = Math.hypot(t.pos.x - s.pos.x, t.pos.z - s.pos.z),
+          up = s.pos.y - t.pos.y;
+        if (off > 11 || Math.abs(up) >= 3.5)
+          this.hud.hint(
+            `The skiff can come no nearer. It lies ${off < 30 && Math.abs(up) >= 3.5 ? `just ${up > 0 ? 'above' : 'below'} you` : bearing(t.pos, s.pos)}.`,
+            5,
+          );
       }
     }
     s.pos.y = Math.max(floorAt(s.pos.x, s.pos.z, groundHeight(s.pos.x, s.pos.z), 0.9), sea.surface(s.pos.x, s.pos.z) - 0.42);
