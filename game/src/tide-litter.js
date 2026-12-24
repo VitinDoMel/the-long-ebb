@@ -54,7 +54,7 @@ export class TideLitter {
     groundNormal(x, z, up); if (up.y < 0.8) return;
     const mix = y > 1 ? MEADOW : reef > 0.22 ? REEF : drift > 0.18 ? BANK : FLAT, pile = this.piles[mix[Math.floor(chance(i, j, 4) * mix.length)]];
     if (pile.count >= MOST) return;
-    const s = 0.45 + chance(i, j, 5) ** 3 * 0.75;
+    const s = 0.4 + chance(i, j, 5) ** 3 * 0.5;
     turn.setFromAxisAngle(Y, chance(i, j, 6) * TAU).premultiply(tilt.setFromUnitVectors(Y, up));
     pile.setMatrixAt(pile.count++, place.compose(spot.set(x, y, z), turn, size.set(s, s, s)));
   }

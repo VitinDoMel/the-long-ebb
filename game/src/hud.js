@@ -33,6 +33,7 @@ export class Hud {
     const j = v.journey, task = j.task(v.pos, v.target);
     this.set('#task h2', task.title); this.set('#task p', task.text);
     [...$('#lamps').children].forEach((el, i) => el.classList.toggle('lit', i < 6 ? j.places[LIGHTS[i].id].lit : j.done));
+    this.set('#tally', `<i></i>${j.kept} of 11 keepsakes<b></b>${j.warned} of 6 warned`);
     this.set('#lumens', `<i></i>${j.lumens}${j.done ? '' : `<small>/ ${j.cost}</small>`}`);
     const pull = v.skiff.fill;
     this.set('#sail', v.riding ? `<b>${Math.round(v.skiff.speed * 1.94)}</b> knots<br>${v.point}<u><i style="width:${Math.round(clamp(pull / 1.5, 0, 1) * 100)}%"></i></u>` : '');

@@ -5,6 +5,7 @@ import { roadLines } from './terrain.js';
 
 const lightUp = (game, ids) => { for (const l of game.world.lighthouses.list) if (ids.includes(l.place.id)) { game.journey.places[l.place.id].lit = true; l.lamp.light(true); } const step = game.journey.step; game.world.sea.setStep(step, true); game.chart.paint(game.world.sea.level, step); };
 const know = (game, ids) => { for (const id of ids) Object.assign(game.journey.places[id], { known: true, found: true }); };
+const told = (game, ids) => { for (const id of ids) game.journey.folk[id] = 'warned'; };
 const wander = (game, pts) => { for (const [x, z, r = 330] of pts) game.chart.stamp(x, z, r); };
 
 const ALL = ['marigold', 'grandmother', 'anchors', 'choir', 'kelpwood', 'hourglass', 'boats', 'minnow', 'pearls', 'undertown'];
@@ -31,13 +32,13 @@ const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps
 
 const SCENES = {
   /** Four lamps lit, running down to the new shore with Old Tenement ahead and the course climbing to Old Marrow. */
-  cover(game) { setHour(16.4); veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']); game.journey.lumens = 4; crabAt(game, 318); return underSail(game, { x: 352, z: 236, heading: -0.05, yaw: 0.55, wind: -1.1, zoom: 0.62, pitch: 0.13, aim: 'marrow' }); },
+  cover(game) { setHour(16.4); veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']); game.journey.lumens = 4; told(game, ['tam', 'quill', 'pell', 'bray']); crabAt(game, 315); return underSail(game, { x: 354, z: 238, heading: 0.15, yaw: 0.62, wind: -0.6, zoom: 0.61, pitch: 0.13, aim: 'marrow' }); },
   /** The chart, mid-voyage: what is inked, what is lit, where the next tide will reach. */
   chart(game, stage) { setHour(10); veteran(game, ['penny', 'marrow', 'tooth'], ['marigold', 'grandmother', 'anchors']); crabAt(game, 700); game.journey.crabMet = true; know(game, ['stilt']); game.skiff.place(-250, 250, -2); game.traveller.place(-246, 246, -2); game.aim(placeById('candle')); return { steps: 4, done() { stage.openChart(); } }; },
   /** On foot after dark in Undertown, telling the lamplighter to leave before the tide takes the street. */
-  undertown(game) { setHour(21); veteran(game, ['penny'], ['marigold']); game.journey.lumens = 3; return onFoot(game, { x: -88.9, z: -744.6, heading: -0.75, yaw: -1.62, pitch: 0.04, zoom: 0.85, aim: 'candle', steps: 90 }); },
+  undertown(game) { setHour(20.8); told(game, ['pell']); veteran(game, ['penny'], ['marigold']); game.journey.lumens = 3; return onFoot(game, { x: -89.1, z: -751, heading: -0.6, yaw: -1.58, pitch: 0, zoom: 1.3, aim: 'candle', steps: 90 }); },
   /** Five lamps lit: cloak open over the ferry, with the sea back in the roads below. */
-  glide(game) { setHour(17.6); veteran(game, ['penny', 'stilt', 'tooth', 'candle', 'marrow'], ALL); game.journey.crabMet = true; game.journey.lumens = 5; crabAt(game, 200); return aloft(game, { x: 100, z: 430, up: 50, heading: -1.15, yaw: -1.1, pitch: 0.17, aim: 'far' }); },
+  glide(game) { setHour(17.6); veteran(game, ['penny', 'stilt', 'tooth', 'candle', 'marrow'], ALL); game.journey.crabMet = true; game.journey.lumens = 5; told(game, ['tam', 'quill', 'pell', 'bray', 'hob']); crabAt(game, 200); return aloft(game, { x: 100, z: 430, up: 50, heading: -1.15, yaw: -1.1, pitch: 0.17, aim: 'far' }); },
 };
 
 export async function stageShot(name, game, stage) {
