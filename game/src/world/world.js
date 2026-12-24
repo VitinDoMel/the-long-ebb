@@ -88,7 +88,6 @@ export class World {
     this.lighthouses.update(dt, time);
     this.rays.update(dt, time, skiff);
     this.whales.update(dt, this.sea.level, skiff);
-    this.bells.update(dt, time, this.sea);
     this.trails.update(dt);
   }
 }

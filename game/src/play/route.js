@@ -9,7 +9,8 @@ import { wrapAngle, clamp } from '../kit/random.js';
 const G = 150,
   CELL = WORLD.size / G,
   MOTES = 150,
-  GAP = 9;
+  GAP = 9,
+  LANE = 8; // how near a light counts as touched
 const cellOf = (v) => clamp(Math.floor((v + WORLD.half) / CELL), 0, G - 1);
 const centre = (c) => (c + 0.5) * CELL - WORLD.half;
 
@@ -19,6 +20,7 @@ export class Route {
     this.target = null;
     this.length = 0;
     this.passed = 0;
+    this.run = 0; // lights passed in a row, close enough to touch
     this.high = new Float32Array(G * G);
     this.road = new Uint8Array(G * G);
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) this.high[j * G + i] = groundHeight(centre(i), centre(j));
@@ -142,7 +144,7 @@ export class Route {
   plot(from, target, sea) {
     this.target = target;
     this.points = [];
-    this.passed = 0;
+    this.passed = this.run = 0;
     this.length = 0;
     this.level = sea.level;
     if (!target) {
@@ -180,6 +182,11 @@ export class Route {
     }
     this.points.push({ x: x + Math.cos(gate.angle) * gate.reach, z: z + Math.sin(gate.angle) * gate.reach });
   }
+  /** Which way the course runs from here, or null if there is none. */
+  heading({ x, z }) {
+    const p = this.points[Math.min(this.points.length - 1, this.passed + 4)];
+    return p && Math.hypot(p.x - x, p.z - z) > 6 ? Math.atan2(p.z - z, p.x - x) : null;
+  }
   left() {
     return Math.max(0, (this.points.length - this.passed) * GAP);
   }
@@ -195,7 +202,9 @@ export class Route {
         best = i;
       }
     }
+    if (near > LANE * 2) this.run = 0;
     if (near < 26 && best > this.passed) {
+      this.run = near < LANE && best - this.passed < 4 ? this.run + best - this.passed : 0;
       this.passed = best;
       this.lay(sea);
     }

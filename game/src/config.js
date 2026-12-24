@@ -28,5 +28,5 @@ export const WALK = {
   maxSlope: 0.86,
 };
 export const SAIL = { top: 31, push: 11.5, accel: 9.5, brake: 17, drag: 0.16, grip: 4.2, turn: 1.55, gravity: 21, hop: 7.2, maxSlope: 0.72 };
-export const PICKUP = { foot: 3.2, skiff: 6.5 };
+export const PICKUP = { foot: 3.2, skiff: 8.5 };
 export const DAY_SECONDS = 900;

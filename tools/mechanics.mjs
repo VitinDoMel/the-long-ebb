@@ -1,4 +1,4 @@
-// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|sound node tools/drive.mjs tools/mechanics.mjs`.
+// Checks the systems the long playthrough does not reach: `PART=crab|vents|folk|bells|leaving|sound node tools/drive.mjs tools/mechanics.mjs`.
 export default async ({ page, open, snap }) => {
   const say = (name, ok, more = '') => {
     console.log(ok ? 'ok  ' : 'FAIL', name, more);
@@ -7,7 +7,8 @@ export default async ({ page, open, snap }) => {
   await open('');
   await page.click('#begin');
   await page.waitForTimeout(300);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    window.ground = (await import(new URL("./src/world/terrain.js", location.href))).groundHeight;
     const { game: g, input, advance } = longEbb;
     window.requestAnimationFrame = () => 0;
     window.run = (seconds, each) => {
@@ -230,28 +231,50 @@ export default async ({ page, open, snap }) => {
         attempt();
         if (best < 7) attempt();
         const once = j.lumens - had;
-        let top = 0;
-        run(1.2, () => void (top = Math.max(top, t.pos.y)));
-        // steer clear of the stair and come down
-        run(14, () => {
-          g.rig.yaw = away;
-          hold('KeyW', 'ShiftLeft');
-          return !(t.grounded || t.swimming);
+        // the last bell lets go: hands off, it carries her to the gallery of a lamp
+        hold();
+        const f = w.bells.ferry,
+          goal = f && w.lighthouses.list.reduce((a, b) => (Math.hypot(a.place.x - f.to.x, a.place.z - f.to.z) < Math.hypot(b.place.x - f.to.x, b.place.z - f.to.z) ? a : b));
+        let clear = 1e9,
+          fell = 0;
+        const ride = run(110, (s) => {
+          if (s > 0.1 && !g.carried && f.t < 0.99) fell++;
+          if (s > 4 && f.t < 0.97) clear = Math.min(clear, t.pos.y - Math.max(g.world.sea.level, ground(t.pos.x, t.pos.z)));
+          return f.t < 1;
         });
-        const down = t.grounded || t.swimming;
+        // and she walks off its edge on to the gallery
+        run(6, () => {
+          toward(goal.place);
+          hold('KeyW');
+          return Math.hypot(t.pos.x - goal.place.x, t.pos.z - goal.place.z) > goal.rim - 1.6;
+        });
+        hold();
+        run(0.5);
+        const up = +(t.pos.y - goal.top).toFixed(1),
+          deed = g.deed()?.text ?? '';
+        // left alone, it drifts back to its place in the stair
+        t.place(goal.place.x + 70, goal.place.z);
+        run(60, () => !!w.bells.ferry);
+        const back = !w.bells.ferry && list[f.i].pos.distanceTo(stairs[tide][f.i]) < 1;
         return {
           best,
           tries,
           once,
-          top: Math.round(top - from.y),
           wet: from.wet,
-          down,
+          ride: Math.round(ride),
+          clear: Math.round(clear),
+          fell,
+          to: goal.place.name,
+          up,
+          deed,
+          back,
           met: j.bellsMet,
           peals: j.peals.length,
           name: g.hud.last ?? '',
         };
       }, tide);
-      say(`tide ${tide}: a whole peal`, r.best === 7 && r.once === 3 && r.met && r.peals === tide + 1 && r.down, JSON.stringify(r));
+      say(`tide ${tide}: a whole peal`, r.best === 7 && r.once === 3 && r.met && r.peals === tide + 1, JSON.stringify(r));
+      say(`tide ${tide}: the last bell carries her to ${r.to}`, !r.fell && r.clear > 4 && r.up > -1.3 && r.up < 0.5 && (tide === 7 || /Wake|needs/.test(r.deed)) && r.back);
     }
     const kept = await page.evaluate(() => {
       const g = longEbb.game;
@@ -288,6 +311,101 @@ export default async ({ page, open, snap }) => {
       return { fast: Math.round(fast), high: Math.round(high), off: +b.pos.distanceTo(w.bells.stairs[3][3]).toFixed(1) };
     });
     say('they fly to the new shore with the tide', move.fast < 90 && move.high > 0 && move.off < 1, JSON.stringify(move));
+  }
+  if (part === 'leaving') {
+    // what a player does on the way from one lamp to the next: jump the railing with Space held, whistle, run along the lights
+    const r = await page.evaluate(() => {
+      const g = longEbb.game,
+        j = g.journey,
+        w = g.world,
+        t = g.traveller,
+        out = { glide: [], whistle: [], lights: [] };
+      j.places.penny.lit = true;
+      for (const l of w.lighthouses.list) {
+        t.riding = false;
+        t.place(l.place.x + l.rim - 1, l.place.z);
+        t.pos.y = l.top + 0.2;
+        run(0.2);
+        g.rig.yaw = 0;
+        hold('KeyW', 'Space');
+        tap('Space');
+        let opened = 0,
+          fastest = 0;
+        const s = run(40, () => {
+          opened ||= t.gliding ? t.pos.y : 0;
+          fastest = Math.min(fastest, t.vel.y);
+          return !t.grounded && !t.swimming;
+        });
+        hold();
+        out.glide.push({ from: l.place.name, s: +s.toFixed(1), opened: !!opened, fastest: +fastest.toFixed(1), far: Math.round(Math.hypot(t.pos.x - l.place.x, t.pos.z - l.place.z)) });
+      }
+      // a jump on level ground must not open it
+      t.place(20, 850);
+      hold('Space');
+      tap('Space');
+      let flat = false;
+      run(1.2, () => void (flat ||= t.gliding));
+      hold();
+      out.flat = flat;
+      for (const [x, z, to] of [
+        [-300, 480, 'stilt'],
+        [-600, 300, 'candle'],
+        [-380, -430, 'far'],
+        [420, -640, 'tooth'],
+        [700, 60, 'marrow'],
+        [30, 860, 'marrow'],
+      ]) {
+        t.place(x, z);
+        g.skiff.place(x + 200, z, 0);
+        g.aim(w.lighthouses.list.find((l) => l.place.id === to).place);
+        g.rig.yaw = g.route.heading(t.pos) + 0.6;
+        run(0.3);
+        tap('KeyR');
+        run(3);
+        const s = g.skiff,
+          a = Math.atan2(s.pos.z - t.pos.z, s.pos.x - t.pos.x);
+        out.whistle.push({
+          at: [x, z].join(' '),
+          far: +Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z).toFixed(1),
+          deed: g.deed()?.text,
+          front: Math.cos(a - g.rig.yaw) > 0,
+          turn: +Math.abs(Math.atan2(Math.sin(s.heading - g.route.heading(t.pos)), Math.cos(s.heading - g.route.heading(t.pos)))).toFixed(1),
+          wind: +Math.abs(Math.atan2(Math.sin(s.heading - w.wind.angle), Math.cos(s.heading - w.wind.angle))).toFixed(1),
+        });
+      }
+      // along the road between two lamps, steering for the next lights
+      for (const [from, to] of [
+        ['candle', 'far'],
+        ['far', 'tooth'],
+      ]) {
+        const at = (id) => w.lighthouses.list.find((l) => l.place.id === id).place,
+          a = at(from);
+        j.shaken = 0;
+        const had = j.lumens;
+        t.riding = false;
+        t.place(a.x + 40, a.z + 20);
+        g.aim(at(to));
+        g.skiff.place(t.pos.x, t.pos.z, g.route.heading(t.pos));
+        t.riding = true;
+        let longest = 0,
+          song = 0;
+        const s = run(80, () => {
+          const p = g.route.points[Math.min(g.route.points.length - 1, g.route.passed + 3)],
+            d = Math.atan2(Math.sin(Math.atan2(p.z - g.skiff.pos.z, p.x - g.skiff.pos.x) - g.skiff.heading), Math.cos(Math.atan2(p.z - g.skiff.pos.z, p.x - g.skiff.pos.x) - g.skiff.heading));
+          hold('KeyW', ...(d > 0.08 ? ['KeyD'] : d < -0.08 ? ['KeyA'] : []));
+          longest = Math.max(longest, g.route.run);
+          song = Math.max(song, g.skiff.song);
+          return g.route.left() > 90;
+        });
+        hold();
+        out.lights.push({ road: `${from} to ${to}`, s: Math.round(s), longest, song: +song.toFixed(2), shaken: j.shaken, got: j.lumens - had });
+      }
+      return out;
+    });
+    for (const o of r.glide) say(`Space held off ${o.from}`, o.opened && o.fastest > -13, JSON.stringify(o));
+    say('a jump on level ground leaves the cloak shut', !r.flat);
+    for (const o of r.whistle) say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 2), JSON.stringify(o));
+    for (const o of r.lights) say(`the lights sing, ${o.road}`, o.shaken === 2 && o.got >= 2, JSON.stringify(o));
   }
   if (part === 'folk') {
     const r = await page.evaluate(() => {

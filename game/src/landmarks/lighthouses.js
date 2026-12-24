@@ -296,7 +296,7 @@ export class Lighthouses {
     addPost(place.x, place.z, 2.4, y + H, y + H + 5);
     addStair(place.x, place.z, R, R + STAIR, y, y + H, PITCH, a0);
     addDeck(place.x, place.z, R + STAIR + 1.3, y + H, end - gap, gap);
-    return { place, group, y, top: y + H, lamp: new Lamp(group, H + 2.7, 420), stairAngle: a0, R };
+    return { place, group, y, top: y + H, lamp: new Lamp(group, H + 2.7, 420), stairAngle: a0, R, rim: R + STAIR + 1.3 };
   }
   raiseMother(scene) {
     const y = groundHeight(HOME.x, HOME.z),
@@ -338,7 +338,7 @@ export class Lighthouses {
     addPost(HOME.x, HOME.z, 2.2, y + H, y + H + 9);
     const lamp = new Lamp(group, H + 6, 900);
     lamp.head.scale.setScalar(2.3);
-    return { place: HOME, group, y, top: y + H, lamp, R: 9 };
+    return { place: HOME, group, y, top: y + H, lamp, R: 9, rim: 9 };
   }
   update(dt, t) {
     for (const l of this.list) l.lamp.update(dt, t);

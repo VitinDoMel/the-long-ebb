@@ -25,7 +25,7 @@ export class CameraRig {
     this.yaw = wrapAngle(this.yaw + dx * 0.0023 * speed);
     this.pitch = clamp(this.pitch + dy * 0.002 * speed, -0.75, 1.15);
   }
-  /** who: { pos, heading, speed, riding, gliding, swimming, aiming } */
+  /** who: { pos, heading, speed, riding, carried, gliding, swimming, aiming } */
   update(dt, who, sea, time) {
     this.idle += dt;
     const c = this.camera;
@@ -34,12 +34,12 @@ export class CameraRig {
       c.updateProjectionMatrix();
       return;
     }
-    if (who.riding && who.speed > 3 && this.idle > 1.3) {
+    if ((who.carried || (who.riding && who.speed > 3)) && this.idle > 1.3) {
       this.yaw = wrapAngle(this.yaw + wrapAngle(who.heading - this.yaw) * (1 - Math.exp(-2.1 * dt)));
       this.pitch = ease(this.pitch, 0.15, 0.8, dt);
     }
     const lift = who.riding ? 2.5 : 1.55,
-      want = (who.riding ? 10.2 + who.speed * 0.11 : who.gliding ? 7.5 : 5.2) * this.zoom;
+      want = (who.riding ? 10.2 + who.speed * 0.11 : who.carried ? 13 : who.gliding ? 7.5 : 5.2) * this.zoom;
     this.dist = ease(this.dist, who.aiming ? 0.1 : want, who.aiming ? 14 : 4, dt);
     this.focus.x = ease(this.focus.x, who.pos.x, 16, dt);
     this.focus.z = ease(this.focus.z, who.pos.z, 16, dt);

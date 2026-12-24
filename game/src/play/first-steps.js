@@ -21,6 +21,12 @@ const LESSONS = [
     text: 'Follow the lights round to the striped gate. The stair starts there, the lamp is at the top.',
     when: (s) => !s.riding && s.first && !s.short && s.toLamp < 45,
   },
+  {
+    id: 'sing',
+    text: 'A lamp burns, and the lights of your course have woken too. Run along them: they fill the sail, and a long run shakes oil loose.',
+    hold: 9,
+    when: (s) => s.riding && !s.first && s.sailing > 1.5,
+  },
 ];
 
 export class FirstSteps {

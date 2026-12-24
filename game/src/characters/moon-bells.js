@@ -1,5 +1,6 @@
 // The moon bells: seven great jellyfish that live wherever the tide ends. Step on one and it rings, and throws you to the next.
 // Every lamp moves the shore, so after every lamp they cross the sky to a new one, and the stair they hang in grows steeper.
+// Ring all seven in one flight and the last one does not throw: it lets go of the stair and carries you to the next lamp.
 import * as THREE from 'three';
 import { Forge } from '../kit/forge.js';
 import { BLOOMS } from '../places.js';
@@ -127,9 +128,13 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
         pos: new THREE.Vector3(),
         since: 9, // seconds since it last rang
         glow: 0,
+        calm: 0,
       };
     });
     this.rung = new Set();
+    this.ferry = null; // the bell that has let go: { i, to, t: how far along 0..1, long: seconds, back }
+    this.stray = null; // where a tide found it, if it was still away from the stair
+    this.drift = new THREE.Vector3(); // how far it moved this step
     this.step = this.from = 0;
     this.o = new THREE.Object3D();
     this.c = new THREE.Color();
@@ -142,6 +147,7 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
   touch({ pos, vel }) {
     if (vel.y > 1) return null;
     for (let i = 0; i < BELLS; i++) {
+      if (this.ferry?.i === i) continue;
       const b = this.list[i],
         d = Math.hypot(pos.x - b.pos.x, pos.z - b.pos.z),
         over = pos.y - (b.pos.y - fall(d));
@@ -152,38 +158,65 @@ diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.3), rim);`,
     }
     return null;
   }
+  /** Bell `i` lets go of the stair, its young ones after it, and sets out for the gallery of a lamp. */
+  carry(i, { place, top, rim }) {
+    const from = this.list[i].pos,
+      side = Math.atan2(from.z - place.z, from.x - place.x),
+      out = rim + WIDE - 0.7, // its skirt just over the railing, so that walking off it is stepping down on to the gallery
+      to = new THREE.Vector3(place.x + Math.cos(side) * out, top + fall(WIDE - 0.7) + 0.5, place.z + Math.sin(side) * out);
+    this.ferry = { i, to, t: 0, long: Math.max(8, from.distanceTo(to) / 24), back: false };
+  }
+  /** The height of the carrying bell's skin at a spot, for feet to stand on; far below everything if it is not there. */
+  deck(x, z) {
+    const p = this.ferry && this.list[this.ferry.i].pos,
+      d = p ? Math.hypot(x - p.x, z - p.z) : WIDE;
+    return d < WIDE ? p.y - fall(d) : -1e9;
+  }
   update(dt, time, sea) {
     const step = TIDES.indexOf(sea.target);
     if (step !== this.step) {
       this.from = this.step;
       this.step = step;
       this.rung.clear();
+      this.stray = this.ferry && { i: this.ferry.i, pos: this.list[this.ferry.i].pos.clone() };
+      this.ferry = null;
+    }
+    const f = this.ferry,
+      was = f && this.drift.copy(this.list[f.i].pos);
+    if (f) {
+      f.t = Math.min(1, f.t + (dt / f.long) * (f.back ? -2 : 1));
+      if (f.t < 0) this.ferry = null;
     }
     const { o, c } = this;
     this.list.forEach((b, i) => {
       // they leave one after another, and arrive with the tide
-      const k = sea.rising ? smoothstep(b.near * 0.05, 0.7 + b.near * 0.05, sea.clock) : 1,
-        a = this.stairs[this.from][b.near],
-        z = this.stairs[this.step][b.near],
+      const away = f?.i === b.near,
+        k = away ? smoothstep(0, 1, f.t) : sea.rising ? smoothstep(b.near * 0.05, 0.7 + b.near * 0.05, sea.clock) : 1,
+        stair = this.stairs[this.step][b.near],
+        a = away ? stair : this.stray?.i === b.near ? this.stray.pos : this.stairs[this.from][b.near],
+        z = away ? f.to : stair,
         spin = time * (b.big ? 0 : 0.11) + b.turn,
         reach = b.big ? 0 : b.reach;
       b.pos.set(
         lerp(a.x, z.x, k) + Math.cos(spin) * reach,
-        lerp(a.y, z.y, k) + Math.sin(Math.PI * k) * 60 + (b.big ? 0 : b.lift) + Math.sin(time * 0.8 + b.turn) * (b.near ? 0.45 : 0.1),
+        lerp(a.y, z.y, k) + Math.sin(Math.PI * k) * (away ? 40 : 60) + (b.big ? 0 : b.lift) + Math.sin(time * 0.8 + b.turn) * (b.near ? 0.45 : 0.1),
         lerp(a.z, z.z, k) + Math.sin(spin) * reach,
       );
       b.since += dt;
-      b.glow = ease(b.glow, this.rung.has(b.near) ? 1 : 0, 3, dt);
-      const pulse = Math.sin(time * 1.7 + b.turn) * 0.045 - Math.cos(b.since * 13) * Math.exp(-b.since * 3.2) * 0.42;
+      b.calm = ease(b.calm, away && b.big ? 1 : 0, 1.5, dt); // dimmer while someone stands on it, so its heart shows through
+      b.glow = ease(b.glow, away || this.rung.has(b.near) ? 1 : 0, 3, dt);
+      const pulse =
+        Math.sin(time * 1.7 + b.turn) * (away && b.big ? 0.015 : 0.045) - Math.cos(b.since * 13) * Math.exp(-b.since * 3.2) * (away ? 0.12 : 0.42);
       o.position.copy(b.pos);
       o.rotation.set(Math.sin(time * 0.5 + b.turn) * 0.05, b.turn, Math.cos(time * 0.43 + b.turn) * 0.05);
       o.scale.set(b.size * (1 - pulse * 0.4), b.size * (1 + pulse), b.size * (1 - pulse * 0.4));
       o.updateMatrix();
       for (const m of [this.skin, this.heart]) {
         m.setMatrixAt(i, o.matrix);
-        m.setColorAt(i, c.copy(b.tint).multiplyScalar(1 + b.glow * 0.38));
+        m.setColorAt(i, c.copy(b.tint).multiplyScalar(1 + b.glow * 0.38 - b.calm * 0.75));
         m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
       }
     });
+    if (was) this.drift.subVectors(this.list[f.i].pos, was);
   }
 }

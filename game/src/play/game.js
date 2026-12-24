@@ -23,10 +23,16 @@ const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
   'Sail across the wind, not into it. The white streaks show you where it blows, and the gusts run in lanes.',
   'Every lamp you wake brings the water up. The low places go under first, and whatever is left in them stays there. So look before you light.',
-  'Moon bells follow the edge of the water, so nobody finds them twice in the same place. I rang all seven once, and did not touch the ground. I was lighter then.',
+  'Moon bells follow the edge of the water, so nobody finds them twice in the same place. I rang all seven once, and the last one took me all the way home. I was lighter then.',
   'From the top of any lamp you can see half the world. Use your glass. A turning flock of rays always has something under it.',
 ];
 const n = new THREE.Vector3();
+const POINTS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+/** "600 metres to the south-east" */
+const bearing = (from, to) =>
+  `${Math.max(1, Math.round(Math.hypot(to.x - from.x, to.z - from.z) / 100)) * 100} metres to the ${POINTS[(Math.round(Math.atan2(to.z - from.z, to.x - from.x) / (Math.PI / 4)) + 8) % 8]}`;
+/** Lights of the course to touch in a row before one gives up a lumen, and how many lumens they hold between two lamps. */
+const SONG = { run: 24, gives: 2 };
 
 export class Game {
   constructor(camera, input, hud, sound) {
@@ -46,6 +52,7 @@ export class Game {
     yield* this.world.build();
     const s = this.world.scene;
     this.traveller = new Traveller(new TravellerModel(s));
+    this.traveller.raft = (x, z) => this.world.bells.deck(x, z);
     this.skiff = new Skiff(s);
     this.rig = new CameraRig(this.camera);
     this.glass = new Spyglass();
@@ -140,6 +147,7 @@ export class Game {
     this.time += dt;
     if (playing) j.time += dt;
     w.crab.move(dt);
+    this.rideBell(dt);
     if (playing && this.freeze <= 0) this.act(dt);
     else {
       if (t.riding) s.idle(dt, w.wind, w.sea);
@@ -179,6 +187,7 @@ export class Game {
         heading: on.heading,
         speed: t.riding ? s.speed : Math.hypot(t.vel.x, t.vel.z),
         riding: t.riding,
+        carried: this.carried,
         gliding: t.gliding,
         swimming: !t.riding && t.swimming,
         lean: on.lean,
@@ -210,7 +219,7 @@ export class Game {
       w.trails.burst(f.x, f.y + 0.5, f.z, Math.round(70 * f.size), 21 * f.size, 1.7 * f.size, 1);
       if (this.camera.position.distanceTo(f) < 260) this.sound.play('whale-splash');
     }
-    this.route.update(on.pos, w.sea);
+    this.followLights(dt, on.pos);
     const choir = placeById('choir');
     this.sound.update(dt, {
       gust: w.wind.gust(on.pos.x, on.pos.z),
@@ -227,7 +236,7 @@ export class Game {
     if (playing) {
       this.notice(on.pos);
       this.saveClock += dt;
-      if (this.saveClock > 6 && t.grounded) {
+      if (this.saveClock > 6 && t.grounded && !this.carried) {
         this.saveClock = 0;
         j.save(() => this.extra());
       }
@@ -426,6 +435,50 @@ export class Game {
     );
     j.save();
   }
+  /** Moves the course's lights along. Once a lamp burns they answer a skiff that runs over them: each one sings, together they fill the sail, and a long run shakes oil loose. */
+  followLights(dt, pos) {
+    const { route, skiff: s, journey: j } = this,
+      { trails, sea } = this.world,
+      was = route.run;
+    if (!this.carried) route.update(pos, sea);
+    const run = j.lit && this.traveller.riding && !this.carried ? route.run : 0;
+    s.song += (Math.min(1, run / SONG.run) - s.song) * Math.min(1, dt * 1.5);
+    if (run <= was) return;
+    const p = route.points[route.passed];
+    this.sound.light(run);
+    trails.burst(p.x, Math.max(groundHeight(p.x, p.z), sea.level) + 1.5, p.z, 3, 3, 0.35, 1);
+    if (Math.floor(run / SONG.run) === Math.floor(was / SONG.run) || j.shaken >= SONG.gives || j.done) return;
+    j.shaken++;
+    j.lumens++;
+    j.gathered++;
+    this.sound.play('lumen');
+    trails.burst(s.pos.x, s.pos.y + 2, s.pos.z, 16, 6, 0.6, 1);
+    this.hud.hint(
+      j.lumens === j.cost
+        ? 'The lights have shaken a lumen loose, and that is enough to wake a lamp.'
+        : j.shaken < SONG.gives
+          ? 'The lights have shaken a lumen loose. Keep running: they hold one more.'
+          : 'The lights have given their last lumen until another lamp burns.',
+      5,
+    );
+  }
+  /** The bell that has let go of the stair: whoever stands on it goes where it goes, and once left alone it drifts back. */
+  rideBell(dt) {
+    const { bells, sea } = this.world,
+      t = this.traveller,
+      f = bells.ferry,
+      on = f && !t.riding && t.grounded && Math.abs(t.pos.y - bells.deck(t.pos.x, t.pos.z)) < 0.7,
+      note = f ? Math.floor(f.t * 6.99) : 0;
+    bells.update(dt, this.time, sea);
+    this.carried = !!on && f === bells.ferry && f.t < 1 && !f.back;
+    if (!f || f !== bells.ferry) return;
+    const p = bells.list[f.i].pos;
+    if (on) {
+      t.pos.add(bells.drift);
+      if (this.carried && Math.floor(f.t * 6.99) > note) this.sound.moonBell(note + 1); // the scale once more, a note for every seventh of the way
+      if (this.carried) t.heading = wrapAngle(t.heading + wrapAngle(Math.atan2(f.to.z - p.z, f.to.x - p.x) - t.heading) * Math.min(1, dt * 1.2));
+    } else if (Math.hypot(p.x - t.pos.x, p.z - t.pos.z) > 45) f.back = true;
+  }
   /** On the moon bells: each one throws her on to the next, and all seven without touching down make a peal. */
   ringBells() {
     const { bells, trails, sea } = this.world,
@@ -450,24 +503,28 @@ export class Game {
       );
       return;
     }
-    const first = !j.peals.includes(j.step);
+    const first = !j.peals.includes(j.step),
+      aim = this.target?.kind === 'light' && !j.places[this.target.id].lit ? this.target : j.nextLamp(t.pos),
+      to = aim === HOME ? 'home' : `to ${aim.name}`;
+    bells.carry(
+      hit.i,
+      this.world.lighthouses.list.find((l) => l.place === aim),
+    );
+    t.vel.set(0, 0, 0); // the last one holds her
+    t.pos.y = bells.deck(t.pos.x, t.pos.z);
     this.sound.play('peal');
     if (first) {
       j.peals.push(j.step);
       j.lumens += 3;
       j.gathered += 3;
     }
-    this.hud.hintFor = 0;
     this.hud.banner(
       'Seven of seven',
       'A whole peal',
-      !first
-        ? 'They have not forgotten you.'
-        : j.done
-          ? 'The last shore. They will stay here now.'
-          : 'Three lumens shaken loose. Light a lamp, and they will move with the shore.',
+      `${first ? 'Three lumens shaken loose' : 'They have not forgotten you'}, and the last bell has let go of the shore.`,
       4.6,
     );
+    this.hud.hint(`It is carrying you ${to}. Stay on and look around, or run off the edge and hold Space to glide.`, 9);
     j.save();
   }
   /** The heart of the game: a lamp wakes, the sea climbs a step, and low places go under. */
@@ -509,32 +566,40 @@ export class Game {
         return;
       }
       this.aim(j.nextLamp(this.traveller.pos));
+      const shore = bearing(this.traveller.pos, w.bells.foot);
       this.hud.hint(
         j.lit === 6
-          ? 'Every lamp is awake. Go home.'
-          : j.lit > 1 && !j.bellsMet
-            ? 'Something bright crossed the sky just now, and came down where the new shore is.'
-            : 'Hold Space off the railing to glide down. Press M to choose the next lamp.',
+          ? `Every lamp is awake. Go home.${j.bellsMet ? ` The moon bells would take you: they are ${shore}.` : ''}`
+          : j.lit === 1
+            ? 'Jump the railing and hold Space to glide down. Press M to choose the next lamp.'
+            : j.bellsMet
+              ? `The moon bells have followed the shore: ${shore}. Ring all seven, and the last will carry you to ${this.target.name}.`
+              : `Seven lights crossed the sky just now, and came down ${shore}, where the sea ends.`,
         9,
       );
     };
   }
-  /** Call the skiff to the nearest open ground. */
+  /** Call the skiff: it runs in from behind and stops within reach at her side, its bow already on the course and never dead into the wind. */
   whistle() {
     const t = this.traveller,
       s = this.skiff;
     if (Math.hypot(s.pos.x - t.pos.x, s.pos.z - t.pos.z) < 9 && Math.abs(s.pos.y - t.pos.y) < 6) return;
     this.sound.play('whistle');
-    const out = { x: 0, z: 0 };
-    for (let k = 0; k < 60; k++) {
+    const out = { x: 0, z: 0 },
+      wind = this.world.wind.angle,
+      course = this.route.heading(t.pos) ?? this.rig.yaw,
+      off = wrapAngle(course - wind),
+      bow = Math.abs(off) > 2.1 ? wind + Math.sign(off) * 2.1 : course;
+    for (let k = 0; k < 90; k++) {
       const a = this.rig.yaw + 0.8 + k * 2.4,
-        d = 7 + k * 0.7,
+        d = 4.4 + k * 0.5,
         x = t.pos.x + Math.cos(a) * d,
         z = t.pos.z + Math.sin(a) * d,
         y = Math.max(groundHeight(x, z), this.world.sea.level);
+      if (k < 50 && Math.cos(a - this.rig.yaw) < 0.1) continue; // not between her and the eye, if there is any other room
       groundNormal(x, z, n);
       if (n.y > 0.86 && y < t.pos.y + 6 && !pushOut({ x, z }, 2.2, y, y + 3, out)) {
-        this.calling = { x, z, fx: x + Math.cos(a) * 55, fz: z + Math.sin(a) * 55, t: 0, a: a + Math.PI };
+        this.calling = { x, z, fx: x - Math.cos(bow) * 55, fz: z - Math.sin(bow) * 55, t: 0, a: bow };
         return;
       }
     }
@@ -582,7 +647,7 @@ export class Game {
       this.hud.banner(
         'Found, for now',
         'The Moon Bells',
-        j.step ? 'They live where the tide ends. Step on one.' : 'Seven of them, dozing on the dry floor. Step on one.',
+        `${j.step ? 'They live where the tide ends' : 'Seven of them, dozing on the dry floor'}. Ring them all, and the last one carries you.`,
         4,
       );
     }

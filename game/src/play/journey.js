@@ -12,6 +12,7 @@ export class Journey {
     );
     this.lumens = 0;
     this.gathered = 0;
+    this.shaken = 0; // lumens the lights of the course have given since the last lamp
     this.time = 0;
     this.gifts = new Set();
     this.crabMet = false;
@@ -57,6 +58,7 @@ export class Journey {
   }
   light(place) {
     this.lumens -= this.cost;
+    this.shaken = 0;
     this.places[place.id].lit = true;
     if (place === HOME) this.done = true;
     this.save();
@@ -105,6 +107,7 @@ export class Journey {
           places: this.places,
           lumens: this.lumens,
           gathered: this.gathered,
+          shaken: this.shaken,
           time: this.time,
           gifts: [...this.gifts],
           crabMet: this.crabMet,

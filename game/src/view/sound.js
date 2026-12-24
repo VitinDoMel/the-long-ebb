@@ -136,6 +136,12 @@ export class Sound {
     this.bell(MOON[i], 0.12);
     this.puff(170, 0.35, 0.6);
   }
+  /** One light of the course, brushed in passing: up the seven notes and down again, a little louder the longer the run. */
+  light(run) {
+    const i = run % 12,
+      f = MOON[i > 6 ? 12 - i : i];
+    this.tone(f * 2, { len: 0.9, vol: 0.03 + Math.min(run, 24) * 0.0012, attack: 0.006, hall: 0.9 });
+  }
   play(name) {
     if (!this.ctx) return;
     if (name === 'lumen')

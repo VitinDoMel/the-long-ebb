@@ -137,6 +137,7 @@ export class Skiff {
     this.crew = false;
     this.sailPower = 1;
     this.climb = 1;
+    this.song = 0; // 0..1, how far the lights of the course are helping
     this.airTime = 0;
     this.events = [];
     this.root = new THREE.Group();
@@ -251,7 +252,10 @@ export class Skiff {
     const gust = wind.gust(p.x, p.z) * wind.strength,
       drive = wind.drive(this.heading);
     this.fill = ease(this.fill, helm.sheet ? drive * gust : 0, 2.6, dt);
-    const top = Math.max(SAIL.push, SAIL.top * this.fill * this.sailPower * (this.afloat ? 0.82 : 1));
+    const top = Math.max(
+      SAIL.push * (1 + this.song * 0.6),
+      SAIL.top * this.fill * this.sailPower * (this.afloat ? 0.82 : 1) * (1 + this.song * 0.15),
+    );
     if (this.grounded || this.afloat) {
       if (helm.sheet && along < top) along += SAIL.accel * (0.55 + this.fill * 0.75) * (1 - Math.max(0, along) / top) * dt * 1.5;
       if (helm.brake) along = along > 0.4 ? along - SAIL.brake * dt : Math.max(-4, along - 5 * dt);

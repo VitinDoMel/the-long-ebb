@@ -25,6 +25,13 @@ export class Traveller {
     this.walked = 0;
     this.cloak = 1;
     this.events = [];
+    this.raft = () => -1e9; // the height of anything moving she can stand on, at (x, z)
+  }
+  /** The highest thing she can stand on at (x, z) without a jump. */
+  footing(x, z) {
+    const y = this.pos.y,
+      raft = this.raft(x, z);
+    return Math.max(floorAt(x, z, y, WALK.stepUp), raft <= y + WALK.stepUp ? raft : -1e9);
   }
   place(x, z, heading = this.heading) {
     this.pos.set(x, floorAt(x, z, 1e4, 0), z);
@@ -95,6 +102,11 @@ export class Traveller {
         this.events.push('cloak');
       }
     }
+    // Space held through a real fall opens the cloak too, once there is height enough to use it
+    if (wish.hold && !this.gliding && !this.grounded && !this.swimming && v.y < -3 && p.y - this.footing(p.x, p.z) > 2.5) {
+      this.gliding = true;
+      this.events.push('cloak');
+    }
     if (this.gliding && !wish.hold) this.gliding = false;
 
     const ox = p.x,
@@ -111,7 +123,7 @@ export class Traveller {
         v.z -= (into * nudge.z) / n;
       }
     }
-    let floor = floorAt(p.x, p.z, p.y, WALK.stepUp);
+    let floor = this.footing(p.x, p.z);
     // too steep to walk: shed the climb and slide
     groundNormal(p.x, p.z, normal);
     const onGround = floor - p.y < WALK.stepUp + 0.4;
