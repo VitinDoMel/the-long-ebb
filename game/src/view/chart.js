@@ -166,7 +166,7 @@ export class Chart {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.compose(), 0, 0, W, W);
     g.setTransform(s, 0, 0, s, 0, 0);
-    this.course(g, view, 10);
+    this.course(g, view, 14);
     for (const p of PLACES) {
       const st = view.places[p.id];
       if (st.known) this.mark(g, p, st, view.target === p, 1.3);
@@ -232,8 +232,8 @@ export class Chart {
     g.lineCap = 'round';
     g.lineJoin = 'round';
     g.setLineDash([]);
-    g.strokeStyle = 'rgba(255,248,226,.9)';
-    g.lineWidth = w * 1.7;
+    g.strokeStyle = '#fff8e2';
+    g.lineWidth = w * 1.9;
     g.stroke();
     g.setLineDash([w * 2.2, w * 1.9]);
     g.strokeStyle = RED;

@@ -113,6 +113,11 @@ export class Journey {
     }
     const seen = LIGHTS.filter((l) => this.places[l.id].known && !this.places[l.id].lit),
       dark = 6 - this.lit;
+    if (seen.includes(target))
+      return {
+        title: `Make for ${target.name}`,
+        text: short > 0 ? oil : 'Marked on your chart, the road is yours to find. Climb the stair, light the lamp',
+      };
     return {
       title: `${dark} lamp${dark > 1 ? 's' : ''} still dark`,
       text:

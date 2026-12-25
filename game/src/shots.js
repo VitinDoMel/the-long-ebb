@@ -35,6 +35,7 @@ const crabAt = (game, travel) => {
 };
 /** Everything already sailed past, so the chart is inked and no wonder is announced mid-frame. */
 const veteran = (game, lit, kept) => {
+  game.guide(true); // the guided journey, as chosen on the title page: lights along the course, the task and the way left
   know(game, ALL);
   lightUp(game, lit);
   for (const id of kept) game.journey.places[id].kept = true;
@@ -132,7 +133,7 @@ const flyBy = (game, spots) => {
 };
 
 const SCENES = {
-  /** Four lamps lit, three sky-rays overhead, running down to the new shore with Old Tenement ahead and Old Marrow dark on its hill. */
+  /** Four lamps lit, three sky-rays overhead, running down to the new shore with Old Tenement ahead and Old Marrow dark on its hill at the end of the lights. */
   cover(game) {
     setHour(18.8);
     veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']);
@@ -169,35 +170,18 @@ const SCENES = {
       },
     };
   },
-  /** The last lamp but home, the sea nearly back and the sun going into it: light sent from glass to glass until it finds the eye. */
-  mirrors(game) {
-    setHour(18.7);
-    veteran(game, ['penny', 'marrow', 'candle', 'stilt', 'far'], ['marigold', 'grandmother', 'hourglass', 'boats', 'anchors']);
+  /** A drowned street at dusk: Tam Oddy lights its lamps and has not heard about the tide. */
+  undertown(game) {
+    setHour(20.5);
+    veteran(game, ['penny'], ['marigold']);
+    told(game, ['pell']);
     game.journey.lumens = 3;
-    told(game, ['tam', 'quill', 'pell']);
-    game.journey.places.tooth.oiled = true;
-    const work = game.world.works.get('tooth'),
-      { x, z } = work.spot(0.1, work.l.R + 1.4),
-      moored = work.spot(-1.76, 118);
-    // two are set right already, and the third is hers to turn
-    work.mirrors[0].step = work.mirrors[1].step = 0;
-    game.skiff.place(moored.x, moored.z, work.back + 2.6);
-    return onFoot(game, {
-      x,
-      z,
-      y: work.l.top + 0.05,
-      heading: work.back - 1.7,
-      yaw: work.back - 2.3,
-      pitch: 0.18,
-      zoom: 1.6,
-      aim: 'tooth',
-      steps: 90,
-    });
+    return onFoot(game, { x: -88.2, z: -754.4, heading: 0.7, yaw: -1.78, pitch: 0.01, zoom: 1.15, aim: 'candle', steps: 90 });
   },
-  /** Five lamps lit, just after sundown: wing open over the moon bells' stair, three of the seven already rung. */
+  /** Five lamps lit, just after sundown: wing open over the moon bells' stair, three of the seven already rung, and the course running out to the last dark lamp. */
   glide(game) {
     setHour(20.2);
-    veteran(game, ['penny', 'stilt', 'tooth', 'candle', 'marrow'], ALL);
+    veteran(game, ['penny', 'stilt', 'far', 'candle', 'marrow'], ALL);
     Object.assign(game.journey, { crabMet: true, bellsMet: true, lumens: 5 });
     told(game, ['tam', 'quill', 'pell', 'bray', 'hob']);
     crabAt(game, 170);
@@ -207,14 +191,14 @@ const SCENES = {
       x: stair[0].x - 6,
       z: stair[0].z + 9,
       up: 0,
-      heading: 6.1,
-      yaw: 6.12,
-      pitch: -0.08,
+      heading: 6.05,
+      yaw: 6.16,
+      pitch: 0.12,
       zoom: 0.65,
-      aim: 'far',
+      aim: 'tooth',
       steps: 50,
     });
-    game.traveller.pos.y = stair[4].y + 1;
+    game.traveller.pos.y = stair[4].y + 7;
     return {
       ...plan,
       each() {

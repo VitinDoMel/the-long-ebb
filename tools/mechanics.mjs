@@ -1865,6 +1865,13 @@ export default async ({ page, open, snap }) => {
       longEbb.present(1);
       out.course = document.querySelector('#course').textContent;
       out.card = document.querySelector('#task p').textContent;
+      j.places.marrow.known = true;
+      g.aim(list.find((l) => l.place.id === 'marrow').place);
+      run(0.1);
+      longEbb.present(1);
+      out.marked = [document.querySelector('#task h2').textContent, g.route.points.length];
+      j.places.marrow.known = false;
+      g.lead();
       for (const one of g.world.folk.list) {
         g.skiff.place(900, 900, 0);
         const p = one.root.position;
@@ -1880,6 +1887,7 @@ export default async ({ page, open, snap }) => {
       out.guided = [g.route.points.length > 10, g.target?.kind];
       return out;
     });
+    say('a lamp she marks herself is named on the card, with no lights to it', r.marked.join() === 'Make for Old Marrow,0', r.marked);
     say('only Penny Light is on the chart at first', r.start.join() === 'penny');
     say(
       'from every lamp the glass finds others',
