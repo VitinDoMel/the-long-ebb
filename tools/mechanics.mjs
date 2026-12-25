@@ -921,7 +921,8 @@ export default async ({ page, open, snap }) => {
     for (const o of r.glide) say(`Space held off ${o.from}`, o.opened && o.fastest > -13, JSON.stringify(o));
     say('a jump on level ground leaves the wing shut', !r.flat);
     for (const o of r.whistle)
-      say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.3 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
+      // the bow is chosen 2.1 off the wind when she calls, and the wind veers a little on the way; dead into it begins at 2.6
+      say(`whistle at ${o.at}`, o.deed === 'Board the skiff' && o.front && o.wind < 2.5 && (o.turn < 0.2 || o.wind > 1.8), JSON.stringify(o));
     say('whistled for in the air, it waits for the landing', r.air.deed === 'Board the skiff', JSON.stringify(r.air));
     say('a press answers what the screen has just offered', r.edge[0].offered && r.edge[0].aboard && !r.edge[1].aboard, JSON.stringify(r.edge));
     for (const o of r.ramp) say('the ramp keeps her on, climbed askew', o.up > -0.5 && o.roof && o.held && o.out, JSON.stringify(o));
