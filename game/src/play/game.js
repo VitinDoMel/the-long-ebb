@@ -25,7 +25,7 @@ import { lerp, wrapAngle } from '../kit/random.js';
 /** Aunt Bask: the errand first, then one thing worth knowing each time she is asked. */
 const BASK = [
   'There you are, Oona. Six lamps are dark, and the sea has lost its way home. Take the skiff. Wake Penny Light first: it is the nearest, and it is kind to beginners.',
-  'Sail across the wind, not into it, and keep a hand on the sheet: haul in as you turn up to the wind, let out as you turn away. A full sail cracks; a bad one flogs.',
+  'Sail across the wind, never into it. Haul the sail in as you turn towards it, let it out as you turn away.',
   'Old Marrow is the next, if you ask me. North-east of this hill and a good way east of the stranded ferry, standing in a ring of whalebone. It used to hum.',
   'Every lamp brings the water up, and the low places go under first. The skiff will carry one thing from the deep between two lamps, no more. So choose.',
   'When the water goes out too fast and the bell tolls, it is coming back higher. Be up, or be aboard.',

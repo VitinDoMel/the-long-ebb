@@ -118,8 +118,21 @@ const aloft = (game, { x, z, up, heading, yaw, pitch = 0.2, zoom = 1, aim, steps
   };
 };
 
+/** Fly the racing flock through chosen places of the frame: across and down it, 0..1, and how much of its width a ray fills. */
+const flyBy = (game, spots) => {
+  const cam = game.camera,
+    { rays } = game.world.rays.racers;
+  rays.forEach((e, i) => {
+    const [across, down, fills, course, turn] = spots[i] ?? [0.5, 0.5, -0.05, 0, 0]; // the rest pass behind the camera
+    const tall = Math.tan((cam.fov * Math.PI) / 360),
+      far = (10 * e.size) / (fills * 2 * tall * cam.aspect),
+      at = cam.localToWorld(cam.position.clone().set((across * 2 - 1) * tall * cam.aspect * far, (1 - down * 2) * tall * far, -far));
+    Object.assign(e, { x: at.x, y: at.y, z: at.z, heading: course, turn, climb: 0.1, power: 0.6, fright: 0 });
+  });
+};
+
 const SCENES = {
-  /** Four lamps lit, running down to the new shore with Old Tenement ahead and Old Marrow dark on its hill. */
+  /** Four lamps lit, three sky-rays overhead, running down to the new shore with Old Tenement ahead and Old Marrow dark on its hill. */
   cover(game) {
     setHour(18.8);
     veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']);
@@ -127,13 +140,16 @@ const SCENES = {
     told(game, ['tam', 'quill', 'pell', 'bray']);
     crabAt(game, 296);
     const plan = underSail(game, { x: 376, z: 268, heading: 0.25, yaw: 0.7, wind: -0.9, zoom: 0.62, pitch: 0.08, aim: 'marrow' });
-    let step = 0;
     return {
       ...plan,
       steps: 112,
       each() {
         plan.each();
-        if (step++ < 60) game.world.rays.escort(game.skiff, 1); // alongside from the start, and then left to themselves
+        flyBy(game, [
+          [0.79, 0.15, 0.11, 0.5, 0.25],
+          [0.625, 0.12, 0.085, 0.95, -0.2],
+          [0.865, 0.33, 0.055, 0.2, 0.1],
+        ]);
       },
     };
   },
