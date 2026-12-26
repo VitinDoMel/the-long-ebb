@@ -98,7 +98,7 @@ export class Hud {
     this.set(
       '#task p',
       v.sea.rising && toCome > 0 && !j.done
-        ? `The sea is rising over the low roads: ${toCome} m to come. ${v.led ? 'Follow the lights' : 'Keep ahead of it'}`
+        ? `The sea is rising over the low roads: ${toCome} m to come. ${task.race || (v.led ? 'Follow the lights' : 'Keep ahead of it')}`
         : task.text,
     );
     [...$('#lamps').children].forEach((el, i) => el.classList.toggle('lit', i < 6 ? j.places[LIGHTS[i].id].lit : j.done));

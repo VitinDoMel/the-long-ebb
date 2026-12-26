@@ -1878,6 +1878,11 @@ export default async ({ page, open, snap }) => {
       out.rising = [card()];
       sea.setStep(0, true);
       out.rising.push(card());
+      j.places.kelpwood.known = true;
+      g.aim(g.world.keepsakes.list.find((k) => k.place.id === 'kelpwood').place);
+      longEbb.present(1);
+      out.wonder = document.querySelector('#task h2').textContent + ': ' + card();
+      j.places.kelpwood.known = false;
       j.places.marrow.known = false;
       g.lead();
       for (const one of g.world.folk.list) {
@@ -1901,6 +1906,7 @@ export default async ({ page, open, snap }) => {
       /rising.* 8 m to come/.test(r.rising[0]) && !/rising/.test(r.rising[1]),
       r.rising,
     );
+    say('a wonder she makes for is named on the card until its keepsake is taken', /^Make for .*: .*keepsake/.test(r.wonder), r.wonder);
     say('only Penny Light is on the chart at first', r.start.join() === 'penny');
     say(
       'from every lamp the glass finds others',

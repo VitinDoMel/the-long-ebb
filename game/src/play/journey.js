@@ -106,6 +106,14 @@ export class Journey {
         : { title: 'The Mother Lamp', text: 'Sail home to Lantern Head and light it' };
     const oiled = LIGHTS.find((l) => this.places[l.id].oiled && !this.places[l.id].lit);
     if (oiled) return { title: oiled.name, text: 'It has its oil, and still it will not burn. See what stops it.' };
+    if (target?.kind === 'wonder' && !this.places[target.id].kept && !this.places[target.id].lost) {
+      const risk = this.atRisk().includes(target);
+      return {
+        title: `Make for ${target.name}`,
+        text: risk ? 'Take its keepsake before the next tide covers it' : 'Its keepsake is still there for the taking',
+        race: risk ? 'Get there first' : '',
+      };
+    }
     const oil = `Gather ${short} more lumen${short > 1 ? 's' : ''}: the blue drops on the compass`;
     if (this.guided || !this.lit) {
       const aim = target && target.kind === 'light' && !this.places[target.id].lit ? target : this.nextLamp(pos);
