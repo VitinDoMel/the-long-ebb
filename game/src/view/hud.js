@@ -94,7 +94,13 @@ export class Hud {
     const j = v.journey,
       task = j.task(v.pos, v.target);
     this.set('#task h2', task.title);
-    this.set('#task p', task.text);
+    const toCome = Math.ceil(v.sea.target - v.sea.tide);
+    this.set(
+      '#task p',
+      v.sea.rising && toCome > 0 && !j.done
+        ? `The sea is rising over the low roads: ${toCome} m to come. ${v.led ? 'Follow the lights' : 'Keep ahead of it'}`
+        : task.text,
+    );
     [...$('#lamps').children].forEach((el, i) => el.classList.toggle('lit', i < 6 ? j.places[LIGHTS[i].id].lit : j.done));
     // counted only once there is something to count, so a new player is not handed two riddles
     this.show('#tally', j.kept + j.warned > 0);

@@ -132,27 +132,27 @@ const flyBy = (game, spots) => {
   });
 };
 
+/** `last` has only just woken: the sea is on its way from the old tide to the new one, `gone` 0..1 of the way there. */
+const seaRising = (game, last, gone) => {
+  const { sea } = game.world,
+    was = sea.tide;
+  lightUp(game, [last]);
+  const step = game.journey.step;
+  sea.level = sea.tide = was;
+  sea.setStep(step);
+  sea.clock = gone;
+};
+
 const SCENES = {
-  /** Four lamps lit, three sky-rays overhead, running down to the new shore with Old Tenement ahead and Old Marrow dark on its hill at the end of the lights. */
+  /** Candlewick has just been lit and the sea is on its way in: up the street of Undertown, over the road she came by, towards a chest it is about to take. */
   cover(game) {
-    setHour(18.8);
-    veteran(game, ['penny', 'tooth', 'stilt', 'candle'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'undertown', 'pearls']);
+    setHour(19.8);
+    veteran(game, ['penny'], ['marigold', 'grandmother', 'hourglass', 'minnow', 'pearls']);
+    seaRising(game, 'candle', 0.65);
     game.journey.lumens = 4;
-    told(game, ['tam', 'quill', 'pell', 'bray']);
-    crabAt(game, 296);
-    const plan = underSail(game, { x: 376, z: 268, heading: 0.25, yaw: 0.7, wind: -0.9, zoom: 0.62, pitch: 0.08, aim: 'marrow' });
-    return {
-      ...plan,
-      steps: 112,
-      each() {
-        plan.each();
-        flyBy(game, [
-          [0.79, 0.15, 0.11, 0.5, 0.25],
-          [0.625, 0.12, 0.085, 0.95, -0.2],
-          [0.865, 0.33, 0.055, 0.2, 0.1],
-        ]);
-      },
-    };
+    told(game, ['tam', 'quill', 'pell', 'bray', 'hob', 'ines']);
+    const plan = underSail(game, { x: -88, z: -690, heading: -1.6, yaw: -1.7, wind: 3, zoom: 0.9, pitch: 0.13, aim: 'undertown' });
+    return { ...plan, steps: 85 };
   },
   /** The chart with five lamps lit and half the floor drowned: the course to the sixth runs from one end of the world to the other. */
   chart(game, stage) {

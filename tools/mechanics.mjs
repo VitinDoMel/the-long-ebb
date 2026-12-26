@@ -1871,6 +1871,13 @@ export default async ({ page, open, snap }) => {
       run(0.1);
       longEbb.present(1);
       out.marked = [document.querySelector('#task h2').textContent, g.route.points.length];
+      const { sea } = g.world,
+        card = () => (longEbb.present(1), document.querySelector('#task p').textContent);
+      sea.setStep(1, true);
+      sea.setStep(2);
+      out.rising = [card()];
+      sea.setStep(0, true);
+      out.rising.push(card());
       j.places.marrow.known = false;
       g.lead();
       for (const one of g.world.folk.list) {
@@ -1889,6 +1896,11 @@ export default async ({ page, open, snap }) => {
       return out;
     });
     say('a lamp she marks herself is named on the card, with no lights to it', r.marked.join() === 'Make for Old Marrow,0', r.marked);
+    say(
+      'while the sea climbs the card says how far it has to come, and then no more',
+      /rising.* 8 m to come/.test(r.rising[0]) && !/rising/.test(r.rising[1]),
+      r.rising,
+    );
     say('only Penny Light is on the chart at first', r.start.join() === 'penny');
     say(
       'from every lamp the glass finds others',
